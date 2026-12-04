@@ -1,4 +1,8 @@
 .venv/
+venv/
+.env
+.env.*
+!.env.example
 __pycache__/
 *.pyc
 .DS_Store
@@ -8,5 +12,8 @@ __MACOSX/
 docs/hero-screenshots/
 .pytest_cache/
 *.log
+backend/data/captax.db*
+backend/data/users/
+backend/data/import_batches/
 
 

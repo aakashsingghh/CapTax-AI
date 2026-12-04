@@ -229,15 +229,15 @@ def auto_detect_mapping(columns: list[str]) -> tuple[str, dict[str, str]]:
     heuristics = {
         "symbol": ["symbol", "ticker", "scrip code", "scrip", "stock", "security", "asset"],
         "trade_date": ["trade date", "trade_date", "execution date", "date", "txn date", "tradedate", "time"],
-        "transaction_type": ["trade type", "txn type", "b/s indicator", "buy/sell", "action", "type", "side", "b/s"],
+        "transaction_type": ["transaction_type", "transaction type", "trade type", "trade_type", "txn type", "b/s indicator", "buy/sell", "action", "type", "side", "b/s"],
         "quantity": ["quantity traded", "quantity", "qty", "units", "shares", "volume"],
         "price": ["avg price", "trade price", "rate", "price", "tradeprice", "unit price"],
-        "company_name": ["company name", "stock name", "description", "company", "security name", "name"],
+        "company_name": ["company_name", "company name", "stock name", "description", "company", "security name", "name"],
         "isin": ["isin", "isin code"],
         "exchange": ["exchange segment", "exchange", "market", "segment"],
         "charges": ["transaction charges", "brokerage", "charges", "commission", "fees"],
-        "source_ref": ["contract note no", "order ref", "trade id", "order id", "transactionid", "ref", "id"],
-        "price_currency": ["currency", "curr"],
+        "source_ref": ["source_ref", "contract note no", "order ref", "trade id", "order id", "transactionid", "ref", "id"],
+        "price_currency": ["price_currency", "currency", "curr"],
         "fx_rate_to_inr": ["fx rate", "fxrate", "fxratetoinr", "fx_rate_to_inr", "conversion rate"],
     }
     for field, candidates in heuristics.items():
@@ -429,7 +429,7 @@ def normalize_uploaded_frame(
     missing = [field for field in REQUIRED_UPLOAD_FIELDS if not mapping.get(field)]
     if missing:
         raise ValueError(f"Missing mappings for required fields: {', '.join(missing)}")
-    absent = [column for column in mapping.values() if column not in raw.columns]
+    absent = [column for column in mapping.values() if column and column not in raw.columns]
     if absent:
         raise ValueError(f"Mapped source columns not found: {', '.join(absent)}")
 

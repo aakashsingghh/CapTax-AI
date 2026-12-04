@@ -1,48 +1,64 @@
 """
-CapTax AI - Backend API
-Owner: Anishka Jain (Backend & Data Lead)
+CapTax AI — Backend API
 
-FastAPI app that wraps the ingestion -> FIFO -> classification -> DTAA ->
-disclosure pipeline and exposes it over HTTP for the frontend dashboard.
-
-Auth endpoints added (Step 2):
-  POST /auth/login      — issue signed session cookie (httpOnly, SameSite=lax)
-  POST /auth/logout     — clear session cookie
-  GET  /auth/me         — validate session, return user info
-
-Data / pipeline endpoints are now protected by require_auth().
-
-Dev credentials (change before any real deployment):
-  ADMIN_ID            env var, default: admin
-  ADMIN_PASSWORD_HASH env var, default: bcrypt hash of @Admin123
-
-Run: uvicorn app:app --reload --port 8001   (from inside backend/)
+FastAPI backend for customer accounts, broker statement import,
+FIFO capital-gains matching, DTAA relief, and tax disclosure generation.
 """
 
 import asyncio
+import io
+import json
 import logging
 import os
-import time
-import json
-import uuid
+import re
+import shutil
+import smtplib
+import ssl
 import subprocess
 import sys
+import tempfile
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
 import uuid
-from pathlib import Path
+import zipfile
 from datetime import datetime, timezone
+from email.message import EmailMessage
+from pathlib import Path
 
 import bcrypt
-from fastapi import FastAPI, HTTPException, Request, Depends, Cookie
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, RedirectResponse, JSONResponse
-from itsdangerous import TimestampSigner, SignatureExpired, BadSignature
-from pydantic import BaseModel, Field
 import pandas as pd
-import shutil
-import re
-import io
-import email
-from email import policy
+from fastapi import Cookie, Depends, FastAPI, HTTPException, Query, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
+from itsdangerous import BadSignature, SignatureExpired, TimestampSigner
+from pydantic import BaseModel, Field
+
+try:  # Supports both `uvicorn app:app` and `uvicorn backend.app:app`.
+    from . import db, storage
+    from .document_ai import gemini_ready, parse_statement_with_gemini
+    from .ingest import (
+        REQUIRED_UPLOAD_FIELDS,
+        UNIFIED_COLUMNS,
+        auto_detect_mapping,
+        inspect_uploaded_frame,
+        normalize_all,
+        normalize_uploaded_frame,
+    )
+except ImportError:
+    import db
+    import storage
+    from document_ai import gemini_ready, parse_statement_with_gemini
+    from ingest import (
+        REQUIRED_UPLOAD_FIELDS,
+        UNIFIED_COLUMNS,
+        auto_detect_mapping,
+        inspect_uploaded_frame,
+        normalize_all,
+        normalize_uploaded_frame,
+    )
+
 try:
     import pdfplumber
 except ImportError:
@@ -54,25 +70,6 @@ try:
 except ImportError:
     pytesseract = None
     Image = None
-
-try:  # Supports both `uvicorn app:app` and `uvicorn backend.app:app`.
-    from .ingest import (
-        normalize_uploaded_frame,
-        REQUIRED_UPLOAD_FIELDS,
-        auto_detect_mapping,
-        inspect_uploaded_frame,
-        normalize_all,
-        UNIFIED_COLUMNS,
-    )
-except ImportError:
-    from ingest import (
-        normalize_uploaded_frame,
-        REQUIRED_UPLOAD_FIELDS,
-        auto_detect_mapping,
-        inspect_uploaded_frame,
-        normalize_all,
-        UNIFIED_COLUMNS,
-    )
 
 # Setup structured logger
 logger = logging.getLogger("captax.backend")
@@ -95,7 +92,10 @@ elif (PROJECT_DIR.parent / "AIML" / "aiml").exists():
 else:
     AIML_DIR = PROJECT_DIR / "aiml"
 
-DATA_DIR = BACKEND_DIR / "data"
+_env_data_dir = os.environ.get("CAPTAX_DATA_DIR", "").strip()
+SAMPLE_DATA_DIR = BACKEND_DIR / "data"
+DATA_DIR = Path(_env_data_dir).expanduser().resolve() if _env_data_dir else SAMPLE_DATA_DIR
+DATA_DIR.mkdir(parents=True, exist_ok=True)
 IMPORT_DIR = DATA_DIR / "import_batches"
 
 if (PROJECT_DIR / "frontend").exists():
@@ -106,23 +106,117 @@ else:
     FRONTEND_DIR = PROJECT_DIR / "frontend"
 
 # ---------------------------------------------------------------------------
-# Auth configuration (read from environment; safe dev defaults)
+# Database & Auth Configuration
 # ---------------------------------------------------------------------------
-ADMIN_ID = os.environ.get("ADMIN_ID", "admin")
+IS_PRODUCTION = (
+    os.environ.get("ENV", "").strip().lower() == "production"
+    or bool(os.environ.get("RENDER", "").strip())
+)
 
-# Default hash corresponds to password: @Admin123
-# Generate a new hash: python3 -c "import bcrypt; print(bcrypt.hashpw(b'YOUR_PASSWORD', bcrypt.gensalt()).decode())"
-_DEFAULT_HASH = "$2b$12$gooyaYU7G9E./emawkjEw.GW5VnDq8ukmePSmfNhAWHjYQwn52Fz."
-ADMIN_PASSWORD_HASH: bytes = os.environ.get(
-    "ADMIN_PASSWORD_HASH", _DEFAULT_HASH
-).encode()
+_DEV_DEFAULT_SECRET = "captax-dev-secret-change-me-in-prod"
+SESSION_SECRET = os.environ.get("SESSION_SECRET", "").strip() or _DEV_DEFAULT_SECRET
+if IS_PRODUCTION and (SESSION_SECRET == _DEV_DEFAULT_SECRET or len(SESSION_SECRET) < 32):
+    raise RuntimeError(
+        "SESSION_SECRET must be set to a strong random secret (>= 32 characters) in production."
+    )
 
-# Session signing secret — generate a strong random secret for production
-SESSION_SECRET = os.environ.get("SESSION_SECRET", "captax-dev-secret-change-me-in-prod")
+db.init_db()
+try:
+    storage.ensure_private_bucket()
+except Exception as _exc:
+    logger.warning(f"Supabase Storage bucket check deferred: {_exc}")
+
 SESSION_MAX_AGE = 8 * 3600   # 8 hours in seconds
 COOKIE_NAME = "captax_session"
+OAUTH_STATE_COOKIE = "captax_oauth_state"
 
 signer = TimestampSigner(SESSION_SECRET)
+
+# Optional Google OAuth 2.0 / OIDC configuration
+GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
+GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
+GOOGLE_REDIRECT_URI = os.environ.get("GOOGLE_REDIRECT_URI", "").strip()
+
+# Optional SMTP configuration for password recovery & email re-verification
+SMTP_HOST = os.environ.get("SMTP_HOST", "").strip()
+SMTP_PORT = int(os.environ.get("SMTP_PORT", "587") or "587")
+SMTP_USER = os.environ.get("SMTP_USER", "").strip()
+SMTP_PASS = os.environ.get("SMTP_PASS", "").strip()
+SMTP_FROM = os.environ.get("SMTP_FROM", "").strip() or SMTP_USER
+
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def _google_enabled() -> bool:
+    return bool(GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET)
+
+
+def _smtp_configured() -> bool:
+    return bool(SMTP_HOST and SMTP_FROM)
+
+
+def _send_email(to_addr: str, subject: str, body_text: str) -> bool:
+    """Send transactional email if SMTP is configured; returns True on success."""
+    if not _smtp_configured():
+        return False
+    msg = EmailMessage()
+    msg["From"] = SMTP_FROM
+    msg["To"] = to_addr
+    msg["Subject"] = subject
+    msg.set_content(body_text)
+    try:
+        ctx = ssl.create_default_context()
+        with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=10) as server:
+            server.starttls(context=ctx)
+            if SMTP_USER and SMTP_PASS:
+                server.login(SMTP_USER, SMTP_PASS)
+            server.send_message(msg)
+        return True
+    except Exception as exc:
+        logger.warning(f"Failed to send email to {to_addr}: {exc}")
+        return False
+
+
+def _public_user(user: dict) -> dict:
+    """Return safe, customer-facing profile dictionary (never exposes password_hash)."""
+    return {
+        "id": user["id"],
+        "email": user["email"],
+        "full_name": user.get("full_name") or "",
+        "phone": user.get("phone") or "",
+        "city": user.get("city") or "",
+        "state": user.get("state") or "",
+        "country": user.get("country") or "India",
+        "tax_residency": user.get("tax_residency") or "Resident (India)",
+        "preferred_fy": user.get("preferred_fy") or "ALL",
+        "preferred_currency": user.get("preferred_currency") or "INR",
+        "theme": user.get("theme") or "system",
+        "email_verified": bool(user.get("email_verified")),
+        "pending_email": user.get("pending_email") or "",
+        "has_password": bool(user.get("password_hash")),
+        "google_linked": bool(user.get("google_sub")),
+        "dataset_mode": user.get("dataset_mode") or "empty",
+        "active_batch_id": user.get("active_batch_id") or "",
+        "created_at": user.get("created_at") or "",
+    }
+
+
+def _user_root(user_id: str) -> Path:
+    if not re.fullmatch(r"usr_[a-f0-9]+", user_id or ""):
+        raise HTTPException(status_code=401, detail="Invalid session")
+    return DATA_DIR / "users" / user_id
+
+
+def _user_data_dir(user_id: str) -> Path:
+    d = _user_root(user_id) / "data"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def _user_import_dir(user_id: str) -> Path:
+    d = _user_root(user_id) / "imports"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
 
 # ---------------------------------------------------------------------------
 # Rate limiting (in-memory, per-ID)
@@ -176,11 +270,11 @@ def _unsign_session(token: str) -> str | None:
 
 
 def require_auth(captax_session: str | None = Cookie(default=None)) -> str:
-    """FastAPI dependency: validates session cookie, returns user_id."""
+    """FastAPI dependency: validates session cookie and user record, returns user_id."""
     if not captax_session:
         raise HTTPException(status_code=401, detail="Not authenticated")
     user_id = _unsign_session(captax_session)
-    if not user_id:
+    if not user_id or not db.get_user_by_id(user_id):
         raise HTTPException(status_code=401, detail="Session expired or invalid")
     return user_id
 
@@ -188,7 +282,13 @@ def require_auth(captax_session: str | None = Cookie(default=None)) -> str:
 # ---------------------------------------------------------------------------
 # FastAPI app
 # ---------------------------------------------------------------------------
-app = FastAPI(title="CapTax AI API", version="0.2.0")
+import inspect as _inspect
+
+_app_kwargs: dict = {"title": "CapTax AI API", "version": "0.2.0"}
+if "telemetry" in _inspect.signature(FastAPI.__init__).parameters:
+    _app_kwargs["telemetry"] = {"logs": False}
+
+app = FastAPI(**_app_kwargs)
 
 # CORS — allow frontend origins with credentials
 _ALLOWED_ORIGINS = [
@@ -197,6 +297,8 @@ _ALLOWED_ORIGINS = [
     "http://localhost:3000",
     "http://127.0.0.1:3000",
 ]
+if os.environ.get("RENDER_EXTERNAL_URL", "").strip():
+    _ALLOWED_ORIGINS.append(os.environ["RENDER_EXTERNAL_URL"].strip().rstrip("/"))
 
 app.add_middleware(
     CORSMiddleware,
@@ -268,42 +370,126 @@ def health_check():
 
 
 # ---------------------------------------------------------------------------
-# Auth endpoints
+# Auth & Account Models + Helpers
 # ---------------------------------------------------------------------------
-class LoginRequest(BaseModel):
-    id: str
+class SignupRequest(BaseModel):
+    full_name: str = ""
+    email: str
     password: str
 
 
-@app.post("/auth/login")
-def auth_login(body: LoginRequest):
-    user_id = body.id.strip()
-    _check_rate_limit(user_id)
+class LoginRequest(BaseModel):
+    email: str | None = None
+    id: str | None = None
+    password: str
 
-    # Constant-time comparison to prevent timing attacks
-    id_ok = (user_id == ADMIN_ID)
-    try:
-        pw_ok = bcrypt.checkpw(body.password.encode(), ADMIN_PASSWORD_HASH)
-    except Exception:
-        pw_ok = False
 
-    if not (id_ok and pw_ok):
-        _record_failure(user_id)
-        raise HTTPException(status_code=401, detail="Invalid ID or password")
+class ForgotPasswordRequest(BaseModel):
+    email: str
 
-    _clear_attempts(user_id)
+
+class ResetPasswordRequest(BaseModel):
+    token: str
+    new_password: str
+
+
+class ProfileUpdateRequest(BaseModel):
+    full_name: str | None = None
+    email: str | None = None
+    phone: str | None = None
+    city: str | None = None
+    state: str | None = None
+    country: str | None = None
+    tax_residency: str | None = None
+    preferred_fy: str | None = None
+    preferred_currency: str | None = None
+    theme: str | None = None
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = ""
+    new_password: str
+
+
+class DeleteAccountRequest(BaseModel):
+    confirm: str
+    password: str = ""
+
+
+def _set_session_cookie(resp: JSONResponse | RedirectResponse, user_id: str) -> None:
     token = _sign_session(user_id)
-
-    resp = JSONResponse({"authenticated": True, "id": user_id})
     resp.set_cookie(
         key=COOKIE_NAME,
         value=token,
         max_age=SESSION_MAX_AGE,
         httponly=True,
         samesite="lax",
-        secure=False,  # Set True when serving over HTTPS
+        secure=IS_PRODUCTION,
         path="/",
     )
+
+
+def _validate_password_strength(password: str) -> None:
+    if len(password or "") < 8:
+        raise HTTPException(status_code=422, detail="Password must be at least 8 characters long.")
+
+
+@app.get("/auth/providers")
+def auth_providers():
+    """Report which authentication providers and email services are configured."""
+    return {
+        "google_enabled": _google_enabled(),
+        "email_delivery_configured": _smtp_configured(),
+    }
+
+
+@app.post("/auth/signup", status_code=201)
+def auth_signup(body: SignupRequest):
+    email_addr = (body.email or "").strip().lower()
+    if not EMAIL_RE.match(email_addr):
+        raise HTTPException(status_code=422, detail="Please enter a valid email address.")
+    _validate_password_strength(body.password)
+
+    if db.get_user_by_email(email_addr):
+        raise HTTPException(status_code=409, detail="An account with this email already exists. Please sign in.")
+
+    pw_hash = bcrypt.hashpw(body.password.encode(), bcrypt.gensalt()).decode()
+    user = db.create_user(
+        email=email_addr,
+        password_hash=pw_hash,
+        full_name=(body.full_name or "").strip(),
+        email_verified=not _smtp_configured(),
+    )
+    _user_data_dir(user["id"])
+    _user_import_dir(user["id"])
+
+    resp = JSONResponse({"authenticated": True, "id": user["id"], "user": _public_user(user)}, status_code=201)
+    _set_session_cookie(resp, user["id"])
+    return resp
+
+
+@app.post("/auth/login")
+def auth_login(body: LoginRequest):
+    identifier = (body.email or body.id or "").strip().lower()
+    if not identifier:
+        raise HTTPException(status_code=422, detail="Email and password are required.")
+    _check_rate_limit(identifier)
+
+    user = db.get_user_by_email(identifier)
+    pw_ok = False
+    if user and user.get("password_hash"):
+        try:
+            pw_ok = bcrypt.checkpw(body.password.encode(), user["password_hash"].encode())
+        except Exception:
+            pw_ok = False
+
+    if not (user and pw_ok):
+        _record_failure(identifier)
+        raise HTTPException(status_code=401, detail="Invalid email or password.")
+
+    _clear_attempts(identifier)
+    resp = JSONResponse({"authenticated": True, "id": user["id"], "user": _public_user(user)})
+    _set_session_cookie(resp, user["id"])
     return resp
 
 
@@ -316,69 +502,458 @@ def auth_logout():
 
 @app.get("/auth/me")
 def auth_me(user_id: str = Depends(require_auth)):
-    return {"authenticated": True, "id": user_id}
+    user = db.get_user_by_id(user_id)
+    if not user:
+        raise HTTPException(status_code=401, detail="Session expired or invalid")
+    return {"authenticated": True, "id": user_id, "user": _public_user(user)}
 
 
-@app.get("/auth/rate-limit-status/{user_id}")
-def auth_rate_limit_status(user_id: str):
-    """Returns lockout status for a given ID (used by login UI for countdown)."""
-    entry = _login_attempts.get(user_id)
+@app.get("/auth/rate-limit-status/{identifier}")
+def auth_rate_limit_status(identifier: str):
+    """Returns lockout status for a given email (used by login UI for countdown)."""
+    entry = _login_attempts.get(identifier.strip().lower())
     if entry and entry.get("locked_until", 0) > time.time():
         remaining = int(entry["locked_until"] - time.time())
         return {"locked": True, "remaining_seconds": remaining}
     return {"locked": False, "remaining_seconds": 0}
 
 
+@app.post("/auth/forgot-password")
+def auth_forgot_password(body: ForgotPasswordRequest, request: Request):
+    email_addr = (body.email or "").strip().lower()
+    if not EMAIL_RE.match(email_addr):
+        raise HTTPException(status_code=422, detail="Please enter a valid email address.")
+
+    if not _smtp_configured():
+        return {
+            "ok": False,
+            "email_delivery_configured": False,
+            "message": "Email recovery is not configured on this server. Set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, and SMTP_FROM to enable password reset emails.",
+        }
+
+    user = db.get_user_by_email(email_addr)
+    if user:
+        token = db.create_auth_token(user["id"], "password_reset", ttl_minutes=30)
+        base = str(request.base_url).rstrip("/")
+        reset_link = f"{base}/login?reset_token={urllib.parse.quote(token)}"
+        _send_email(
+            email_addr,
+            "CapTax AI — Reset your password",
+            f"Hello {user.get('full_name') or 'there'},\n\n"
+            f"Use the link below within 30 minutes to reset your CapTax AI password:\n{reset_link}\n\n"
+            "If you did not request this, you can safely ignore this email.",
+        )
+    return {
+        "ok": True,
+        "email_delivery_configured": True,
+        "message": "If an account exists for that email, a password reset link has been sent.",
+    }
+
+
+@app.post("/auth/reset-password")
+def auth_reset_password(body: ResetPasswordRequest):
+    _validate_password_strength(body.new_password)
+    row = db.consume_auth_token(body.token.strip(), "password_reset")
+    if not row:
+        raise HTTPException(status_code=400, detail="This reset link is invalid or has expired.")
+    pw_hash = bcrypt.hashpw(body.new_password.encode(), bcrypt.gensalt()).decode()
+    db.update_user_fields(row["user_id"], password_hash=pw_hash)
+    return {"ok": True, "message": "Your password has been updated. You can now sign in."}
+
+
+def _google_redirect_uri(request: Request) -> str:
+    if GOOGLE_REDIRECT_URI:
+        return GOOGLE_REDIRECT_URI
+    return str(request.base_url).rstrip("/") + "/auth/google/callback"
+
+
+@app.get("/auth/google/start")
+def auth_google_start(request: Request):
+    if not _google_enabled():
+        raise HTTPException(
+            status_code=503,
+            detail="Google sign-in is not configured on this server. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.",
+        )
+    state = uuid.uuid4().hex
+    params = urllib.parse.urlencode({
+        "client_id": GOOGLE_CLIENT_ID,
+        "redirect_uri": _google_redirect_uri(request),
+        "response_type": "code",
+        "scope": "openid email profile",
+        "state": state,
+        "prompt": "select_account",
+    })
+    resp = RedirectResponse(f"https://accounts.google.com/o/oauth2/v2/auth?{params}", status_code=302)
+    resp.set_cookie(
+        key=OAUTH_STATE_COOKIE,
+        value=signer.sign(state).decode(),
+        max_age=600,
+        httponly=True,
+        samesite="lax",
+        secure=IS_PRODUCTION,
+        path="/",
+    )
+    return resp
+
+
+@app.get("/auth/google/callback")
+def auth_google_callback(
+    request: Request,
+    code: str | None = Query(default=None),
+    state: str | None = Query(default=None),
+    error: str | None = Query(default=None),
+    captax_oauth_state: str | None = Cookie(default=None),
+):
+    if error:
+        return RedirectResponse(f"/login?oauth_error={urllib.parse.quote(error)}", status_code=302)
+    if not _google_enabled():
+        return RedirectResponse("/login?oauth_error=google_not_configured", status_code=302)
+    if not code or not state or not captax_oauth_state:
+        return RedirectResponse("/login?oauth_error=invalid_state", status_code=302)
+    try:
+        expected_state = signer.unsign(captax_oauth_state, max_age=600).decode()
+    except Exception:
+        expected_state = None
+    if expected_state != state:
+        return RedirectResponse("/login?oauth_error=state_mismatch", status_code=302)
+
+    token_data = urllib.parse.urlencode({
+        "code": code,
+        "client_id": GOOGLE_CLIENT_ID,
+        "client_secret": GOOGLE_CLIENT_SECRET,
+        "redirect_uri": _google_redirect_uri(request),
+        "grant_type": "authorization_code",
+    }).encode()
+    try:
+        req = urllib.request.Request(
+            "https://oauth2.googleapis.com/token",
+            data=token_data,
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=10) as r:
+            token_resp = json.loads(r.read().decode())
+        access_token = token_resp.get("access_token")
+        if not access_token:
+            return RedirectResponse("/login?oauth_error=token_exchange_failed", status_code=302)
+
+        info_req = urllib.request.Request(
+            "https://openidconnect.googleapis.com/v1/userinfo",
+            headers={"Authorization": f"Bearer {access_token}"},
+        )
+        with urllib.request.urlopen(info_req, timeout=10) as r:
+            info = json.loads(r.read().decode())
+    except Exception as exc:
+        logger.warning(f"Google OAuth exchange failed: {exc}")
+        return RedirectResponse("/login?oauth_error=google_exchange_failed", status_code=302)
+
+    sub = info.get("sub")
+    email_addr = (info.get("email") or "").strip().lower()
+    if not sub or not email_addr or not info.get("email_verified", False):
+        return RedirectResponse("/login?oauth_error=unverified_google_email", status_code=302)
+
+    user = db.get_user_by_google_sub(sub)
+    if not user:
+        user = db.get_user_by_email(email_addr)
+        if user:
+            user = db.update_user_fields(user["id"], google_sub=sub, email_verified=1)
+        else:
+            user = db.create_user(
+                email=email_addr,
+                google_sub=sub,
+                full_name=info.get("name") or "",
+                email_verified=True,
+            )
+            _user_data_dir(user["id"])
+            _user_import_dir(user["id"])
+
+    resp = RedirectResponse("/app", status_code=302)
+    resp.delete_cookie(OAUTH_STATE_COOKIE, path="/")
+    _set_session_cookie(resp, user["id"])
+    return resp
+
+
 # ---------------------------------------------------------------------------
-# Pipeline
+# Customer Profile, Preferences & Account Endpoints
 # ---------------------------------------------------------------------------
-PIPELINE = [
-    (BACKEND_DIR / "generate_datasets.py",          "Anishka Jain"),
-    (BACKEND_DIR / "ingest.py",                     "Anishka Jain"),
-    (BACKEND_DIR / "corporate_actions_adjuster.py", "Anishka Jain"),
-    (BACKEND_DIR / "fifo_matcher.py",               "Anishka Jain"),
-    (AIML_DIR    / "tax_classifier.py",             "Shraddha Singh"),
-    (AIML_DIR    / "dtaa_relief.py",                "Shraddha Singh"),
-    (AIML_DIR    / "disclosure_generator.py",       "Shraddha Singh"),
+@app.get("/api/profile")
+def get_profile(user_id: str = Depends(require_auth)):
+    user = db.get_user_by_id(user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="Account not found")
+    return {
+        "profile": _public_user(user),
+        "email_delivery_configured": _smtp_configured(),
+    }
+
+
+@app.put("/api/profile")
+def update_profile(body: ProfileUpdateRequest, request: Request, user_id: str = Depends(require_auth)):
+    user = db.get_user_by_id(user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="Account not found")
+
+    updates: dict = {}
+    if body.full_name is not None:
+        name = body.full_name.strip()
+        if len(name) > 120:
+            raise HTTPException(status_code=422, detail="Full name is too long (max 120 characters).")
+        updates["full_name"] = name
+    if body.phone is not None:
+        phone = body.phone.strip()
+        if phone and not re.fullmatch(r"[+\d\s().-]{6,24}", phone):
+            raise HTTPException(status_code=422, detail="Please enter a valid phone number.")
+        updates["phone"] = phone
+    if body.city is not None:
+        updates["city"] = body.city.strip()[:80]
+    if body.state is not None:
+        updates["state"] = body.state.strip()[:80]
+    if body.country is not None:
+        updates["country"] = body.country.strip()[:80] or "India"
+    if body.tax_residency is not None:
+        updates["tax_residency"] = body.tax_residency.strip()[:80] or "Resident (India)"
+    if body.preferred_fy is not None:
+        updates["preferred_fy"] = body.preferred_fy.strip()[:20] or "ALL"
+    if body.preferred_currency is not None:
+        curr = body.preferred_currency.strip().upper()
+        if curr not in {"INR", "USD"}:
+            raise HTTPException(status_code=422, detail="Preferred currency must be INR or USD.")
+        updates["preferred_currency"] = curr
+    if body.theme is not None:
+        th = body.theme.strip().lower()
+        if th not in {"light", "dark", "system"}:
+            raise HTTPException(status_code=422, detail="Theme must be light, dark, or system.")
+        updates["theme"] = th
+
+    email_verification_sent = False
+    if body.email is not None:
+        new_email = body.email.strip().lower()
+        if not EMAIL_RE.match(new_email):
+            raise HTTPException(status_code=422, detail="Please enter a valid email address.")
+        if new_email != user["email"]:
+            existing = db.get_user_by_email(new_email)
+            if existing and existing["id"] != user_id:
+                raise HTTPException(status_code=409, detail="That email address is already in use.")
+            if _smtp_configured():
+                token = db.create_auth_token(user_id, "email_change", payload=new_email, ttl_minutes=60)
+                base = str(request.base_url).rstrip("/")
+                verify_link = f"{base}/api/profile/verify-email?token={urllib.parse.quote(token)}"
+                _send_email(
+                    new_email,
+                    "CapTax AI — Confirm your new email address",
+                    f"Click the link below within 60 minutes to confirm {new_email} on your CapTax AI account:\n{verify_link}",
+                )
+                updates["pending_email"] = new_email
+                email_verification_sent = True
+            else:
+                updates["email"] = new_email
+                updates["pending_email"] = ""
+
+    updated = db.update_user_fields(user_id, **updates)
+    return {
+        "profile": _public_user(updated),
+        "email_verification_sent": email_verification_sent,
+        "message": (
+            "Profile saved. Please check your new email to verify the address change."
+            if email_verification_sent
+            else "Profile and preferences saved."
+        ),
+    }
+
+
+@app.get("/api/profile/verify-email")
+def verify_email_change(token: str = Query(...)):
+    row = db.consume_auth_token(token.strip(), "email_change")
+    if not row or not row.get("payload"):
+        return RedirectResponse("/app?email_verify=invalid", status_code=302)
+    new_email = row["payload"].strip().lower()
+    existing = db.get_user_by_email(new_email)
+    if existing and existing["id"] != row["user_id"]:
+        return RedirectResponse("/app?email_verify=conflict", status_code=302)
+    db.update_user_fields(row["user_id"], email=new_email, pending_email="", email_verified=1)
+    return RedirectResponse("/app?email_verify=verified", status_code=302)
+
+
+@app.post("/api/profile/change-password")
+def change_password(body: ChangePasswordRequest, user_id: str = Depends(require_auth)):
+    user = db.get_user_by_id(user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="Account not found")
+    _validate_password_strength(body.new_password)
+    if user.get("password_hash"):
+        if not body.current_password or not bcrypt.checkpw(body.current_password.encode(), user["password_hash"].encode()):
+            raise HTTPException(status_code=401, detail="Current password is incorrect.")
+    new_hash = bcrypt.hashpw(body.new_password.encode(), bcrypt.gensalt()).decode()
+    db.update_user_fields(user_id, password_hash=new_hash)
+    return {"ok": True, "message": "Password updated successfully."}
+
+
+@app.get("/api/account/export")
+def export_my_data(user_id: str = Depends(require_auth)):
+    user = db.get_user_by_id(user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="Account not found")
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("profile.json", json.dumps(_public_user(user), indent=2))
+        zf.writestr("import_history.json", json.dumps(db.list_user_batches(user_id), indent=2))
+        zf.writestr("calculation_runs.json", json.dumps(db.list_user_runs(user_id, limit=100), indent=2))
+        trades = db.get_user_trades(user_id)
+        if trades:
+            zf.writestr("data/normalized_trades.csv", pd.DataFrame(trades).to_csv(index=False))
+        for rep in db.list_user_reports(user_id):
+            key = rep["report_key"]
+            if key == "disclosure_summary" and rep.get("content_text"):
+                zf.writestr("data/disclosure_summary.txt", rep["content_text"])
+            else:
+                try:
+                    recs = json.loads(rep.get("content_json") or "[]")
+                except json.JSONDecodeError:
+                    recs = []
+                if recs:
+                    zf.writestr(f"data/{key}.csv", pd.DataFrame(recs).to_csv(index=False))
+    buf.seek(0)
+    return Response(
+        content=buf.getvalue(),
+        media_type="application/zip",
+        headers={"Content-Disposition": 'attachment; filename="CapTaxAI_My_Data.zip"'},
+    )
+
+
+def _delete_user_storage_objects(user_id: str) -> None:
+    keys: list[str] = []
+    for b in db.list_user_batches(user_id):
+        meta = b.get("metadata") or {}
+        for f in meta.get("files", []):
+            if f.get("storage_key"):
+                keys.append(f["storage_key"])
+    if keys:
+        storage.delete_objects(keys)
+
+
+@app.delete("/api/data")
+def clear_my_data(user_id: str = Depends(require_auth)):
+    """Delete all saved imports, trades, and tax summaries for the authenticated user."""
+    _delete_user_storage_objects(user_id)
+    root = _user_root(user_id)
+    if root.exists():
+        shutil.rmtree(root, ignore_errors=True)
+    db.delete_user_data(user_id)
+    db.update_user_fields(user_id, dataset_mode="empty", active_batch_id=None)
+    return {"status": "cleared", "active_dataset": "empty", "message": "All your saved statements and tax reports have been deleted."}
+
+
+@app.delete("/api/account")
+def delete_my_account(body: DeleteAccountRequest, user_id: str = Depends(require_auth)):
+    user = db.get_user_by_id(user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="Account not found")
+    if (body.confirm or "").strip().upper() != "DELETE":
+        raise HTTPException(status_code=422, detail='Type "DELETE" to confirm account deletion.')
+    if user.get("password_hash"):
+        if not body.password or not bcrypt.checkpw(body.password.encode(), user["password_hash"].encode()):
+            raise HTTPException(status_code=401, detail="Password is incorrect.")
+    _delete_user_storage_objects(user_id)
+    root = _user_root(user_id)
+    if root.exists():
+        shutil.rmtree(root, ignore_errors=True)
+    db.delete_user(user_id)
+    resp = JSONResponse({"deleted": True, "message": "Your account and all saved data have been permanently deleted."})
+    resp.delete_cookie(key=COOKIE_NAME, path="/")
+    return resp
+
+
+# ---------------------------------------------------------------------------
+# Tax Calculation Engine (per-user isolated execution)
+# ---------------------------------------------------------------------------
+CALCULATION_STAGES = [
+    BACKEND_DIR / "corporate_actions_adjuster.py",
+    BACKEND_DIR / "fifo_matcher.py",
+    AIML_DIR    / "tax_classifier.py",
+    AIML_DIR    / "dtaa_relief.py",
+    AIML_DIR    / "disclosure_generator.py",
 ]
 
 
-def _run_script(script_path: Path) -> None:
+def _run_script(script_path: Path, data_dir: Path | None = None) -> None:
     if not script_path.exists():
-        logger.error(f"Pipeline script not found: {script_path}")
-        raise HTTPException(
-            status_code=500,
-            detail=f"Required pipeline script '{script_path.name}' is missing on server",
-        )
+        logger.error(f"Calculation module not found: {script_path}")
+        raise HTTPException(status_code=500, detail="Tax calculation service is unavailable.")
+
+    env = os.environ.copy()
+    if data_dir is not None:
+        env["CAPTAX_DATA_DIR"] = str(data_dir)
 
     result = subprocess.run(
         [sys.executable, str(script_path)],
         cwd=script_path.parent,
+        env=env,
         capture_output=True,
         text=True,
     )
     if result.returncode != 0:
         incident_id = uuid.uuid4().hex[:8]
         logger.error(
-            f"[Incident {incident_id}] Pipeline stage '{script_path.name}' failed:\n"
+            f"[Incident {incident_id}] Calculation stage '{script_path.name}' failed:\n"
             f"STDOUT: {result.stdout}\n"
             f"STDERR: {result.stderr}"
         )
         raise HTTPException(
             status_code=500,
-            detail=f"Pipeline stage '{script_path.name}' failed (Incident Ref: {incident_id}): {result.stderr.strip() or result.stdout.strip()}",
+            detail=f"Unable to complete tax calculations right now (Ref: {incident_id}).",
         )
 
 
-def _read_csv_as_records(filename: str):
-    path = DATA_DIR / filename
-    if not path.exists():
-        raise HTTPException(
-            status_code=404,
-            detail=f"{filename} not found — run /pipeline/run first",
-        )
-    df = pd.read_csv(path)
-    return df.fillna("").to_dict(orient="records")
+def _run_user_calculations(
+    user_id: str,
+    batch_id: str | None = None,
+    dataset_mode: str = "imported",
+    extra_csvs: dict[str, Path] | None = None,
+) -> str:
+    trades = db.get_user_trades(user_id)
+    if not trades:
+        raise HTTPException(status_code=400, detail="Import a broker statement or load sample data first.")
+
+    with tempfile.TemporaryDirectory(prefix="captax_calc_") as tmp:
+        tmp_dir = Path(tmp)
+        pd.DataFrame(trades).to_csv(tmp_dir / "normalized_trades.csv", index=False)
+
+        for ref_key in ("corporate_actions", "foreign_dividends", "interactive_brokers_trades"):
+            if extra_csvs and ref_key in extra_csvs and extra_csvs[ref_key].exists():
+                shutil.copy2(extra_csvs[ref_key], tmp_dir / f"{ref_key}.csv")
+                recs = pd.read_csv(extra_csvs[ref_key]).fillna("").to_dict(orient="records")
+                db.save_user_report(user_id, ref_key, records=recs)
+            else:
+                saved = db.get_user_report_records(user_id, ref_key)
+                if saved:
+                    pd.DataFrame(saved).to_csv(tmp_dir / f"{ref_key}.csv", index=False)
+
+        for script_path in CALCULATION_STAGES:
+            _run_script(script_path, data_dir=tmp_dir)
+
+        for rep_key in ("adjusted_trades", "realized_gains", "classified_gains", "tax_summary", "dtaa_relief"):
+            p = tmp_dir / f"{rep_key}.csv"
+            if p.exists():
+                recs = pd.read_csv(p).fillna("").to_dict(orient="records")
+                db.save_user_report(user_id, rep_key, records=recs)
+
+        disc_path = tmp_dir / "disclosure_summary.txt"
+        if disc_path.exists():
+            db.save_user_report(user_id, "disclosure_summary", text=disc_path.read_text(encoding="utf-8"))
+
+    return db.record_calculation_run(
+        user_id=user_id,
+        batch_id=batch_id,
+        dataset_mode=dataset_mode,
+        status="completed",
+    )
+
+
+def _read_csv_as_records(filename: str, user_id: str):
+    key = Path(filename).stem
+    if key == "normalized_trades":
+        return db.get_user_trades(user_id)
+    return db.get_user_report_records(user_id, key)
 
 
 # ---------------------------------------------------------------------------
@@ -399,25 +974,51 @@ class ImportMapping(BaseModel):
     excluded_rows: list[int] = Field(default_factory=list)
 
 
-def _batch_dir(batch_id: str) -> Path:
+def _batch_dir(user_id: str, batch_id: str) -> Path:
     # UUID validation prevents path traversal even if an ID is manually supplied.
     try:
         canonical = str(uuid.UUID(batch_id))
     except ValueError:
         raise HTTPException(status_code=404, detail="Import batch not found")
-    return IMPORT_DIR / canonical
+    return _user_import_dir(user_id) / canonical
 
 
-def _load_batch(batch_id: str) -> tuple[Path, dict]:
-    directory = _batch_dir(batch_id)
-    metadata_path = directory / "batch.json"
-    if not metadata_path.is_file():
+def _load_batch(user_id: str, batch_id: str) -> tuple[Path, dict]:
+    try:
+        canonical = str(uuid.UUID(batch_id))
+    except ValueError:
         raise HTTPException(status_code=404, detail="Import batch not found")
-    return directory, json.loads(metadata_path.read_text())
+
+    batch = db.get_import_batch_for_user(canonical, user_id)
+    if batch is None:
+        # Legacy local-file fallback if DB metadata wasn't populated
+        directory = _batch_dir(user_id, canonical)
+        metadata_path = directory / "batch.json"
+        if not metadata_path.is_file():
+            raise HTTPException(status_code=404, detail="Import batch not found")
+        batch = json.loads(metadata_path.read_text())
+        if batch.get("user_id") and batch.get("user_id") != user_id:
+            raise HTTPException(status_code=404, detail="Import batch not found")
+        return directory, batch
+    return _batch_dir(user_id, canonical), batch
 
 
 def _save_batch(directory: Path, batch: dict) -> None:
-    (directory / "batch.json").write_text(json.dumps(batch, indent=2))
+    user_id = batch.get("user_id")
+    if user_id:
+        db.upsert_import_batch(
+            batch_id=batch["id"],
+            user_id=user_id,
+            status=batch.get("status", "created"),
+            row_count=sum(int(f.get("row_count", 0) or 0) for f in batch.get("files", [])),
+            file_names=[f.get("filename", "") for f in batch.get("files", [])],
+            metadata=batch,
+            created_at=batch.get("created_at"),
+            confirmed_at=batch.get("confirmed_at"),
+        )
+    if not storage.supabase_storage_configured():
+        directory.mkdir(parents=True, exist_ok=True)
+        (directory / "batch.json").write_text(json.dumps(batch, indent=2))
 
 
 def _parse_ocr_text_to_frame(text: str) -> pd.DataFrame:
@@ -528,8 +1129,15 @@ def _parse_pdf_to_frame(file_path: Path) -> pd.DataFrame:
     raise ValueError("No table or text could be extracted from PDF statement")
 
 
-def _read_import_frame(file_path: Path, sheet: str | None = None) -> tuple[pd.DataFrame, str, list[str]]:
+def _read_import_frame(file_path: Path, sheet: str | None = None, use_gemini_ai: bool = False) -> tuple[pd.DataFrame, str, list[str]]:
     suffix = file_path.suffix.lower()
+
+    # AI is opt-in per upload and only used for image/PDF statements. The local
+    # parsers remain the default path for CSV, Excel and text exports.
+    if use_gemini_ai and suffix in (".png", ".jpg", ".jpeg", ".webp", ".pdf"):
+        df = parse_statement_with_gemini(file_path)
+        df.columns = [str(c).strip() for c in df.columns]
+        return df.dropna(how="all").reset_index(drop=True), "", []
 
     if suffix == ".csv":
         for enc in ["utf-8", "latin1", "cp1252"]:
@@ -623,54 +1231,64 @@ def import_capabilities(user_id: str = Depends(require_auth)):
 
 @app.get("/api/import/status")
 def import_status(user_id: str = Depends(require_auth)):
-    active_batch = None
-    if IMPORT_DIR.exists():
-        for metadata_path in sorted(IMPORT_DIR.glob("*/batch.json"), reverse=True):
-            try:
-                b = json.loads(metadata_path.read_text())
-                if b.get("status") == "confirmed":
-                    active_batch = b
-                    break
-            except Exception:
-                continue
+    user = db.get_user_by_id(user_id) or {}
+    batches = db.list_user_batches(user_id)
+    active_batch = next((b for b in batches if b.get("status") == "confirmed"), None)
+    runs = db.list_user_runs(user_id, limit=5)
+    mode = user.get("dataset_mode") or ("imported" if active_batch else "empty")
     return {
-        "active_dataset": "imported" if active_batch else "sample",
+        "active_dataset": mode,
         "active_batch": active_batch,
+        "import_history": batches,
+        "recent_calculations": runs,
         "sample_data_available": True,
     }
 
 
+@app.post("/api/import/load-sample")
 @app.post("/api/import/reset-sample")
-def reset_to_sample_data(user_id: str = Depends(require_auth)):
-    """Deactivates user import batches and restores default sample data."""
-    if IMPORT_DIR.exists():
-        for metadata_path in IMPORT_DIR.glob("*/batch.json"):
-            try:
-                b = json.loads(metadata_path.read_text())
-                if b.get("status") == "confirmed":
-                    b["status"] = "archived"
-                    metadata_path.write_text(json.dumps(b, indent=2))
-            except Exception:
-                continue
-    # Restore normalized_trades.csv to sample data
+def load_sample_data_for_user(user_id: str = Depends(require_auth)):
+    """Loads isolated sample portfolio data into the authenticated user's workspace."""
+    for b in db.list_user_batches(user_id):
+        if b.get("status") == "confirmed":
+            db.upsert_import_batch(
+                batch_id=b["batch_id"],
+                user_id=user_id,
+                status="archived",
+                row_count=b.get("row_count", 0),
+                file_names=b.get("file_names", []),
+                created_at=b.get("created_at"),
+                confirmed_at=b.get("confirmed_at"),
+            )
+
     normalized = normalize_all()
-    normalized.to_csv(DATA_DIR / "normalized_trades.csv", index=False)
-    # Re-run pipeline to refresh all outputs
-    for script_path, owner in PIPELINE:
-        _run_script(script_path)
-    return {"status": "reset", "active_dataset": "sample", "message": "Restored sample data and recomputed pipeline"}
+    records = normalized.fillna("").to_dict(orient="records")
+    db.replace_user_trades(user_id, None, records)
+    extra = {
+        key: SAMPLE_DATA_DIR / f"{key}.csv"
+        for key in ("corporate_actions", "foreign_dividends", "interactive_brokers_trades")
+        if (SAMPLE_DATA_DIR / f"{key}.csv").exists()
+    }
+    run_id = _run_user_calculations(user_id, batch_id=None, dataset_mode="sample", extra_csvs=extra)
+    db.update_user_fields(user_id, dataset_mode="sample", active_batch_id=None)
+    return {
+        "status": "loaded",
+        "active_dataset": "sample",
+        "run_id": run_id,
+        "message": "Sample portfolio loaded and tax summary prepared in your workspace.",
+    }
 
 
 @app.post("/api/import/batches", status_code=201)
 def create_import_batch(user_id: str = Depends(require_auth)):
-    IMPORT_DIR.mkdir(parents=True, exist_ok=True)
     batch_id = str(uuid.uuid4())
-    directory = IMPORT_DIR / batch_id
-    directory.mkdir()
+    directory = _batch_dir(user_id, batch_id)
+    now = datetime.utcnow().isoformat() + "Z"
     batch = {
         "id": batch_id,
+        "user_id": user_id,
         "status": "created",
-        "created_at": datetime.utcnow().isoformat() + "Z",
+        "created_at": now,
         "files": [],
     }
     _save_batch(directory, batch)
@@ -679,7 +1297,7 @@ def create_import_batch(user_id: str = Depends(require_auth)):
 
 @app.get("/api/import/batches/{batch_id}")
 def get_import_batch(batch_id: str, user_id: str = Depends(require_auth)):
-    directory, batch = _load_batch(batch_id)
+    directory, batch = _load_batch(user_id, batch_id)
     return batch
 
 
@@ -720,7 +1338,7 @@ async def upload_import_file(
     request: Request,
     user_id: str = Depends(require_auth),
 ):
-    directory, batch = _load_batch(batch_id)
+    directory, batch = _load_batch(user_id, batch_id)
     raw_filename, content = await _extract_uploaded_file(request)
     filename = Path(raw_filename).name
     suffix = Path(filename).suffix.lower()
@@ -732,20 +1350,35 @@ async def upload_import_file(
         )
     if len(content) > MAX_IMPORT_FILE_BYTES:
         raise HTTPException(status_code=413, detail="File exceeds the 20 MB limit")
+    use_gemini_ai = request.headers.get("x-ai-document-assistance", "").strip().lower() == "true"
+    if use_gemini_ai and not gemini_ready():
+        raise HTTPException(status_code=503, detail="Gemini document assistance is not configured. Add GEMINI_API_KEY to the server environment and restart the app.")
+    if use_gemini_ai and suffix not in {".pdf", ".png", ".jpg", ".jpeg", ".webp"}:
+        raise HTTPException(status_code=415, detail="Gemini document assistance is available for PDF and photo files only")
     file_id = str(uuid.uuid4())
     stored_name = file_id + suffix
-    target = directory / stored_name
-    target.write_bytes(content)
+    storage_key = ""
 
-    try:
-        frame, sheet, sheets = _read_import_frame(target)
-    except Exception as exc:
-        target.unlink(missing_ok=True)
-        raise HTTPException(status_code=400, detail=f"Could not read statement: {exc}")
+    with tempfile.TemporaryDirectory(prefix="captax_up_") as tmp:
+        tmp_target = Path(tmp) / stored_name
+        tmp_target.write_bytes(content)
+        try:
+            frame, sheet, sheets = _read_import_frame(tmp_target, use_gemini_ai=use_gemini_ai)
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=f"Could not read statement: {exc}")
 
-    if frame.empty:
-        target.unlink(missing_ok=True)
-        raise HTTPException(status_code=400, detail="Statement contains no data rows")
+        if frame.empty:
+            raise HTTPException(status_code=400, detail="Statement contains no data rows")
+
+        if storage.supabase_storage_configured():
+            storage_key = storage.object_key_for_file(user_id, batch_id, stored_name)
+            ctype = request.headers.get("content-type", "").split(";")[0].strip() or "application/octet-stream"
+            if "multipart/form-data" in ctype:
+                ctype = "application/octet-stream"
+            storage.upload_bytes(storage_key, content, content_type=ctype)
+        else:
+            directory.mkdir(parents=True, exist_ok=True)
+            (directory / stored_name).write_bytes(content)
 
     columns = [str(c) for c in frame.columns]
     auto_broker, auto_map = auto_detect_mapping(columns)
@@ -754,6 +1387,7 @@ async def upload_import_file(
         "id": file_id,
         "filename": filename,
         "stored_name": stored_name,
+        "storage_key": storage_key,
         "row_count": len(frame),
         "columns": columns,
         "sheet": sheet,
@@ -762,11 +1396,26 @@ async def upload_import_file(
         "mapping": auto_map,
         "excluded_rows": [],
         "status": "mapped" if all(f in auto_map for f in REQUIRED_UPLOAD_FIELDS) else "uploaded",
+        "ai_assisted": use_gemini_ai,
     }
     batch["files"].append(descriptor)
     batch["status"] = "uploading"
     _save_batch(directory, batch)
     return descriptor
+
+
+def _materialize_batch_file(directory: Path, item: dict, tmp_dir: Path) -> Path:
+    """Download statement from private Supabase Storage to tmp_dir, or read local dev file."""
+    storage_key = item.get("storage_key")
+    if storage_key and storage.supabase_storage_configured():
+        raw_bytes = storage.download_bytes(storage_key)
+        dest = tmp_dir / item["stored_name"]
+        dest.write_bytes(raw_bytes)
+        return dest
+    local_path = directory / item["stored_name"]
+    if not local_path.exists():
+        raise FileNotFoundError("Uploaded statement file is no longer available.")
+    return local_path
 
 
 def _get_batch_file(batch: dict, file_id: str) -> dict:
@@ -778,12 +1427,14 @@ def _get_batch_file(batch: dict, file_id: str) -> dict:
 
 @app.get("/api/import/batches/{batch_id}/files/{file_id}/preview")
 def preview_import_file(batch_id: str, file_id: str, sheet: str | None = None, user_id: str = Depends(require_auth)):
-    directory, batch = _load_batch(batch_id)
+    directory, batch = _load_batch(user_id, batch_id)
     item = _get_batch_file(batch, file_id)
     selected_sheet = sheet or item.get("sheet")
     if sheet and sheet not in item.get("sheets", []):
         raise HTTPException(status_code=422, detail="Requested worksheet is not present in this file")
-    frame, selected_sheet, sheets = _read_import_frame(directory / item["stored_name"], selected_sheet)
+    with tempfile.TemporaryDirectory(prefix="captax_prev_") as tmp:
+        file_path = _materialize_batch_file(directory, item, Path(tmp))
+        frame, selected_sheet, sheets = _read_import_frame(file_path, selected_sheet)
     item["sheet"] = selected_sheet
     item["columns"] = [str(c) for c in frame.columns]
     item["row_count"] = len(frame)
@@ -804,7 +1455,7 @@ def preview_import_file(batch_id: str, file_id: str, sheet: str | None = None, u
 
 @app.put("/api/import/batches/{batch_id}/files/{file_id}/mapping")
 def map_import_file(batch_id: str, file_id: str, body: ImportMapping, user_id: str = Depends(require_auth)):
-    directory, batch = _load_batch(batch_id)
+    directory, batch = _load_batch(user_id, batch_id)
     item = _get_batch_file(batch, file_id)
     bad_fields = set(body.columns) - set(IMPORT_FIELDS)
     if bad_fields:
@@ -839,48 +1490,51 @@ def _validate_batch_frames(directory: Path, batch: dict) -> tuple[list[pd.DataFr
     frames = []
     errors = []
     reports = []
-    for item in batch["files"]:
-        try:
-            raw, sheet, _ = _read_import_frame(directory / item["stored_name"], item.get("sheet"))
-            inspection = inspect_uploaded_frame(
-                raw,
-                item.get("mapping", {}),
-                broker=item.get("broker", "Other"),
-                excluded_rows=item.get("excluded_rows", []),
-            )
-            inspection["file_id"] = item["id"]
-            inspection["filename"] = item["filename"]
-            reports.append(inspection)
-
-            if not inspection["valid"]:
-                item["status"] = "invalid"
-                errors.append({
-                    "file_id": item["id"],
-                    "filename": item["filename"],
-                    "error": f"{len(inspection['errors'])} validation errors found in statement rows",
-                    "details": inspection["errors"][:10],
-                })
-            else:
-                normalized = normalize_uploaded_frame(
+    with tempfile.TemporaryDirectory(prefix="captax_val_") as tmp:
+        tmp_dir = Path(tmp)
+        for item in batch["files"]:
+            try:
+                file_path = _materialize_batch_file(directory, item, tmp_dir)
+                raw, sheet, _ = _read_import_frame(file_path, item.get("sheet"))
+                inspection = inspect_uploaded_frame(
                     raw,
                     item.get("mapping", {}),
                     broker=item.get("broker", "Other"),
-                    source_file_id=item["id"],
-                    import_batch_id=batch["id"],
-                    source_sheet=sheet,
                     excluded_rows=item.get("excluded_rows", []),
                 )
-                frames.append(normalized)
-                item["status"] = "valid"
-        except Exception as exc:
-            item["status"] = "invalid"
-            errors.append({"file_id": item["id"], "filename": item["filename"], "error": str(exc), "details": []})
+                inspection["file_id"] = item["id"]
+                inspection["filename"] = item["filename"]
+                reports.append(inspection)
+
+                if not inspection["valid"]:
+                    item["status"] = "invalid"
+                    errors.append({
+                        "file_id": item["id"],
+                        "filename": item["filename"],
+                        "error": f"{len(inspection['errors'])} validation errors found in statement rows",
+                        "details": inspection["errors"][:10],
+                    })
+                else:
+                    normalized = normalize_uploaded_frame(
+                        raw,
+                        item.get("mapping", {}),
+                        broker=item.get("broker", "Other"),
+                        source_file_id=item["id"],
+                        import_batch_id=batch["id"],
+                        source_sheet=sheet,
+                        excluded_rows=item.get("excluded_rows", []),
+                    )
+                    frames.append(normalized)
+                    item["status"] = "valid"
+            except Exception as exc:
+                item["status"] = "invalid"
+                errors.append({"file_id": item["id"], "filename": item["filename"], "error": str(exc), "details": []})
     return frames, errors, reports
 
 
 @app.post("/api/import/batches/{batch_id}/validate")
 def validate_import_batch(batch_id: str, user_id: str = Depends(require_auth)):
-    directory, batch = _load_batch(batch_id)
+    directory, batch = _load_batch(user_id, batch_id)
     if not batch["files"]:
         raise HTTPException(status_code=400, detail="Upload at least one file first")
     frames, errors, reports = _validate_batch_frames(directory, batch)
@@ -898,80 +1552,72 @@ def validate_import_batch(batch_id: str, user_id: str = Depends(require_auth)):
 
 
 @app.post("/api/import/batches/{batch_id}/confirm")
-def confirm_import_batch(batch_id: str, user_id: str = Depends(require_auth)):
-    directory, batch = _load_batch(batch_id)
+async def confirm_import_batch(batch_id: str, user_id: str = Depends(require_auth)):
+    directory, batch = _load_batch(user_id, batch_id)
     frames, errors, _ = _validate_batch_frames(directory, batch)
     if errors or not frames:
         _save_batch(directory, batch)
         raise HTTPException(status_code=422, detail={"message": "Import validation failed", "errors": errors})
     imported = pd.concat(frames, ignore_index=True)
     imported = imported.sort_values(["symbol", "trade_date"]).reset_index(drop=True)
-    imported.to_csv(DATA_DIR / "normalized_trades.csv", index=False)
+    db.replace_user_trades(user_id, batch_id, imported.fillna("").to_dict(orient="records"))
+    confirmed_at = datetime.utcnow().isoformat() + "Z"
     batch["status"] = "confirmed"
-    batch["confirmed_at"] = datetime.utcnow().isoformat() + "Z"
+    batch["confirmed_at"] = confirmed_at
     _save_batch(directory, batch)
+    db.update_user_fields(user_id, dataset_mode="imported", active_batch_id=batch_id)
+    run_id = await asyncio.to_thread(_run_user_calculations, user_id, batch_id, "imported")
     return {
         "batch_id": batch_id,
+        "run_id": run_id,
         "status": "confirmed",
         "row_count": len(imported),
-        "output": "normalized_trades.csv",
-        "message": "Statement data successfully imported. Run the pipeline to compute capital gains.",
+        "message": "Your statements have been imported and your tax summary is ready.",
     }
 
 
+@app.post("/api/tax/calculate")
 @app.post("/pipeline/run")
-async def run_pipeline(user_id: str = Depends(require_auth)):
-    """Runs every stage of the pipeline in order without blocking the event loop."""
-    log = []
-    imported_batch_active = False
-    if IMPORT_DIR.exists():
-        for metadata_path in IMPORT_DIR.glob("*/batch.json"):
-            try:
-                if json.loads(metadata_path.read_text()).get("status") == "confirmed":
-                    imported_batch_active = True
-                    break
-            except (OSError, json.JSONDecodeError):
-                continue
-    for script_path, owner in PIPELINE:
-        # A confirmed upload has already produced normalized_trades.csv. Keep
-        # the sample generator/loader from replacing it before later stages.
-        if imported_batch_active and script_path.name in {"generate_datasets.py", "ingest.py"}:
-            log.append({"step": script_path.name, "owner": owner, "status": "skipped", "reason": "confirmed import batch is active"})
-            continue
-        await asyncio.to_thread(_run_script, script_path)
-        log.append({"step": script_path.name, "owner": owner, "status": "completed"})
-    return {"status": "completed", "steps": log}
+async def calculate_user_taxes(user_id: str = Depends(require_auth)):
+    """Recomputes capital gains, DTAA relief, and tax summaries for the authenticated customer."""
+    user = db.get_user_by_id(user_id) or {}
+    dataset_mode = user.get("dataset_mode") or "imported"
+    batch_id = user.get("active_batch_id")
+    run_id = await asyncio.to_thread(_run_user_calculations, user_id, batch_id, dataset_mode)
+    return {
+        "status": "completed",
+        "run_id": run_id,
+        "message": "Your tax summary and portfolio calculations are up to date.",
+    }
 
 
 # ---------------------------------------------------------------------------
-# Data endpoints — all protected
+# Data endpoints — all protected & scoped to authenticated user
 # ---------------------------------------------------------------------------
 @app.get("/data/trades")
 def get_trades(user_id: str = Depends(require_auth)):
-    return _read_csv_as_records("normalized_trades.csv")
+    return _read_csv_as_records("normalized_trades.csv", user_id)
 
 
 @app.get("/data/realized-gains")
 def get_realized_gains(user_id: str = Depends(require_auth)):
-    return _read_csv_as_records("realized_gains.csv")
+    return _read_csv_as_records("realized_gains.csv", user_id)
 
 
 @app.get("/data/tax-summary")
 def get_tax_summary(user_id: str = Depends(require_auth)):
-    return _read_csv_as_records("tax_summary.csv")
+    return _read_csv_as_records("tax_summary.csv", user_id)
 
 
 @app.get("/data/dtaa-relief")
 def get_dtaa_relief(user_id: str = Depends(require_auth)):
-    dtaa_path = DATA_DIR / "dtaa_relief.csv"
-    if not dtaa_path.exists():
-        raise HTTPException(
-            status_code=404, detail="dtaa_relief.csv not found — run /pipeline/run first"
-        )
-    df = pd.read_csv(dtaa_path)
-    div_path = DATA_DIR / "foreign_dividends.csv"
-    if div_path.exists():
-        div_df = pd.read_csv(div_path)
+    dtaa_recs = db.get_user_report_records(user_id, "dtaa_relief")
+    if not dtaa_recs:
+        return []
+    df = pd.DataFrame(dtaa_recs)
+    div_recs = db.get_user_report_records(user_id, "foreign_dividends")
+    if div_recs:
+        div_df = pd.DataFrame(div_recs)
         cols_to_use = [
             c for c in [
                 "TDS Certificate Ref", "Payment Date",
@@ -986,21 +1632,15 @@ def get_dtaa_relief(user_id: str = Depends(require_auth)):
 
 @app.get("/data/disclosure-summary")
 def get_disclosure_summary(user_id: str = Depends(require_auth)):
-    path = DATA_DIR / "disclosure_summary.txt"
-    if not path.exists():
-        raise HTTPException(
-            status_code=404,
-            detail="disclosure_summary.txt not found — run /pipeline/run first",
-        )
-    return {"report": path.read_text(encoding="utf-8")}
+    return {"report": db.get_user_report_text(user_id, "disclosure_summary")}
 
 
 @app.get("/data/brokers")
 def get_brokers(user_id: str = Depends(require_auth)):
-    trades_path = DATA_DIR / "normalized_trades.csv"
-    if not trades_path.exists():
+    trades = db.get_user_trades(user_id)
+    if not trades:
         return []
-    df = pd.read_csv(trades_path)
+    df = pd.DataFrame(trades)
     brokers_meta = []
     default_brokers = {
         "Zerodha":            {"country": "India",       "currency": "INR", "type": "Discount Broker",         "icon": "kite"},
@@ -1042,67 +1682,35 @@ def get_brokers(user_id: str = Depends(require_auth)):
 
 @app.get("/data/holdings")
 def get_holdings(user_id: str = Depends(require_auth)):
-    trades_path = DATA_DIR / "adjusted_trades.csv"
-    if not trades_path.exists():
-        trades_path = DATA_DIR / "normalized_trades.csv"
-    if not trades_path.exists():
-        return []
-    df = pd.read_csv(trades_path)
-    df["signed_qty"] = df["quantity"] * df["transaction_type"].map({"BUY": 1, "SELL": -1})
-    holdings = []
-    for (broker, symbol), g in df.groupby(["broker", "symbol"]):
-        net_qty = g["signed_qty"].sum()
-        if net_qty > 0.0001:
-            buys = g[g["transaction_type"] == "BUY"]
-            total_buy_cost = (buys["quantity"] * buys["price_inr"]).sum() if "price_inr" in buys.columns else 0.0
-            total_buy_qty  = buys["quantity"].sum()
-            avg_price_inr  = total_buy_cost / total_buy_qty if total_buy_qty > 0 else 0.0
-            invested_inr   = float(net_qty * avg_price_inr)
-            currency       = g["price_currency"].iloc[0] if "price_currency" in g.columns else "INR"
-            company_name   = (
-                g["company_name"].dropna().iloc[0]
-                if "company_name" in g.columns and not g["company_name"].dropna().empty
-                else symbol
-            )
-            holdings.append({
-                "broker":               broker,
-                "symbol":               symbol,
-                "company_name":         company_name,
-                "quantity":             float(net_qty),
-                "avg_price_inr":        round(float(avg_price_inr), 2),
-                "invested_amount_inr":  round(invested_inr, 2),
-                "currency":             currency,
-                "last_trade_date":      str(g["trade_date"].max()),
-            })
-    return sorted(holdings, key=lambda x: x["invested_amount_inr"], reverse=True)
+    return _get_holdings_raw(user_id)
 
 
 @app.get("/data/portfolio")
 def get_portfolio(user_id: str = Depends(require_auth)):
-    tax_path  = DATA_DIR / "tax_summary.csv"
-    dtaa_path = DATA_DIR / "dtaa_relief.csv"
+    tax_recs = db.get_user_report_records(user_id, "tax_summary")
+    dtaa_recs = db.get_user_report_records(user_id, "dtaa_relief")
 
     total_tax_inr = total_ltcg_tax_inr = total_stcg_tax_inr = 0.0
     total_ltcg_gain_inr = total_stcg_gain_inr = 0.0
     fys = []
 
-    if tax_path.exists():
-        tdf = pd.read_csv(tax_path)
-        total_tax_inr       = float(tdf["total_tax_inr"].sum())
-        total_ltcg_tax_inr  = float(tdf["ltcg_tax_inr"].sum())
-        total_stcg_tax_inr  = float(tdf["stcg_tax_inr"].sum())
-        total_ltcg_gain_inr = float(tdf["ltcg_gain_inr"].sum())
-        total_stcg_gain_inr = float(tdf["stcg_gain_inr"].sum())
+    if tax_recs:
+        tdf = pd.DataFrame(tax_recs)
+        total_tax_inr       = float(pd.to_numeric(tdf["total_tax_inr"], errors="coerce").fillna(0).sum())
+        total_ltcg_tax_inr  = float(pd.to_numeric(tdf["ltcg_tax_inr"], errors="coerce").fillna(0).sum())
+        total_stcg_tax_inr  = float(pd.to_numeric(tdf["stcg_tax_inr"], errors="coerce").fillna(0).sum())
+        total_ltcg_gain_inr = float(pd.to_numeric(tdf["ltcg_gain_inr"], errors="coerce").fillna(0).sum())
+        total_stcg_gain_inr = float(pd.to_numeric(tdf["stcg_gain_inr"], errors="coerce").fillna(0).sum())
         fys = tdf["financial_year"].tolist()
 
     total_dtaa_relief_inr = total_dtaa_net_tax_inr = total_gross_dividend_inr = 0.0
-    if dtaa_path.exists():
-        ddf = pd.read_csv(dtaa_path)
-        total_dtaa_relief_inr   = float(ddf["dtaa_relief_inr"].sum())
-        total_dtaa_net_tax_inr  = float(ddf["net_indian_tax_payable_inr"].sum())
-        total_gross_dividend_inr = float(ddf["gross_dividend_inr"].sum())
+    if dtaa_recs:
+        ddf = pd.DataFrame(dtaa_recs)
+        total_dtaa_relief_inr    = float(pd.to_numeric(ddf["dtaa_relief_inr"], errors="coerce").fillna(0).sum())
+        total_dtaa_net_tax_inr   = float(pd.to_numeric(ddf["net_indian_tax_payable_inr"], errors="coerce").fillna(0).sum())
+        total_gross_dividend_inr = float(pd.to_numeric(ddf["gross_dividend_inr"], errors="coerce").fillna(0).sum())
 
-    holdings = get_holdings.__wrapped__(user_id) if hasattr(get_holdings, "__wrapped__") else _get_holdings_raw()
+    holdings = _get_holdings_raw(user_id)
     total_invested_inr = sum(h["invested_amount_inr"] for h in holdings)
 
     total_tax_payable = round(total_tax_inr + total_dtaa_net_tax_inr, 2)
@@ -1110,11 +1718,11 @@ def get_portfolio(user_id: str = Depends(require_auth)):
     effective_tax_rate = round((total_tax_payable / net_total_gains) * 100, 2) if net_total_gains > 0 else 0.0
 
     usd_inr_rate = 83.50
-    div_path = DATA_DIR / "foreign_dividends.csv"
-    if div_path.exists():
-        div_df = pd.read_csv(div_path)
+    div_recs = db.get_user_report_records(user_id, "foreign_dividends")
+    if div_recs:
+        div_df = pd.DataFrame(div_recs)
         if "USD-INR Rate" in div_df.columns and not div_df["USD-INR Rate"].dropna().empty:
-            usd_inr_rate = float(div_df["USD-INR Rate"].dropna().iloc[-1])
+            usd_inr_rate = float(pd.to_numeric(div_df["USD-INR Rate"], errors="coerce").dropna().iloc[-1])
 
     return {
         "total_tax_payable_all_fys_inr": total_tax_payable,
@@ -1134,14 +1742,17 @@ def get_portfolio(user_id: str = Depends(require_auth)):
     }
 
 
-def _get_holdings_raw():
-    """Internal holdings fetch without auth dependency (used by portfolio endpoint)."""
-    trades_path = DATA_DIR / "adjusted_trades.csv"
-    if not trades_path.exists():
-        trades_path = DATA_DIR / "normalized_trades.csv"
-    if not trades_path.exists():
+def _get_holdings_raw(user_id: str):
+    """Internal holdings fetch scoped to authenticated user."""
+    recs = db.get_user_report_records(user_id, "adjusted_trades")
+    if not recs:
+        recs = db.get_user_trades(user_id)
+    if not recs:
         return []
-    df = pd.read_csv(trades_path)
+    df = pd.DataFrame(recs)
+    df["quantity"] = pd.to_numeric(df["quantity"], errors="coerce").fillna(0)
+    if "price_inr" in df.columns:
+        df["price_inr"] = pd.to_numeric(df["price_inr"], errors="coerce").fillna(0)
     df["signed_qty"] = df["quantity"] * df["transaction_type"].map({"BUY": 1, "SELL": -1})
     holdings = []
     for (broker, symbol), g in df.groupby(["broker", "symbol"]):
@@ -1171,11 +1782,11 @@ def _get_holdings_raw():
 def get_recent_transactions(user_id: str = Depends(require_auth)):
     txs = []
 
-    dtaa_path = DATA_DIR / "dtaa_relief.csv"
-    div_path  = DATA_DIR / "foreign_dividends.csv"
-    if dtaa_path.exists() and div_path.exists():
-        dtaa_df = pd.read_csv(dtaa_path)
-        div_df  = pd.read_csv(div_path)
+    dtaa_recs = db.get_user_report_records(user_id, "dtaa_relief")
+    div_recs  = db.get_user_report_records(user_id, "foreign_dividends")
+    if dtaa_recs and div_recs:
+        dtaa_df = pd.DataFrame(dtaa_recs)
+        div_df  = pd.DataFrame(div_recs)
         merged  = pd.merge(dtaa_df, div_df, on="TDS Certificate Ref", how="left")
         for idx, row in merged.iterrows():
             date_raw = str(row.get("Payment Date", ""))
@@ -1186,9 +1797,9 @@ def get_recent_transactions(user_id: str = Depends(require_auth)):
             sec    = str(row.get("Security_x", row.get("Security", "")))
             ticker = sec.split(" - ")[0] if " - " in sec else sec[:5]
             name   = sec.split(" - ")[1] if " - " in sec else sec
-            gross_inr       = float(row.get("gross_dividend_inr", 0.0))
-            tax_withheld_inr = float(row.get("foreign_tax_withheld_inr", 0.0))
-            gross_usd       = float(row.get("Gross Dividend (USD)", 0.0)) if "Gross Dividend (USD)" in row else 0.0
+            gross_inr        = float(row.get("gross_dividend_inr") or 0.0)
+            tax_withheld_inr = float(row.get("foreign_tax_withheld_inr") or 0.0)
+            gross_usd        = float(row.get("Gross Dividend (USD)") or 0.0) if "Gross Dividend (USD)" in row else 0.0
             txs.append({
                 "id": f"div-{row.get('TDS Certificate Ref', idx)}",
                 "date": date_std, "ticker": ticker, "name": name,
@@ -1201,11 +1812,12 @@ def get_recent_transactions(user_id: str = Depends(require_auth)):
                 "subline": f"US Withheld -₹{tax_withheld_inr:,.2f} • 25% DTAA",
             })
 
-    gains_path = DATA_DIR / "realized_gains.csv"
-    if gains_path.exists():
-        gdf = pd.read_csv(gains_path)
+    gains_recs = db.get_user_report_records(user_id, "realized_gains")
+    if gains_recs:
+        gdf = pd.DataFrame(gains_recs)
         for idx, row in gdf.iterrows():
-            if pd.isna(row.get("realized_gain_inr")):
+            raw_gain = row.get("realized_gain_inr")
+            if raw_gain == "" or raw_gain is None or pd.isna(raw_gain):
                 continue
             date_raw = str(row.get("sell_date", ""))
             try:
@@ -1214,9 +1826,9 @@ def get_recent_transactions(user_id: str = Depends(require_auth)):
                 date_std = date_raw
             ticker   = str(row.get("symbol", ""))
             broker   = str(row.get("broker", "Broker"))
-            gain_inr = float(row.get("realized_gain_inr", 0.0))
-            sale_inr = float(row.get("sale_value_inr", 0.0))
-            days     = float(row.get("holding_period_days", 0) or 0)
+            gain_inr = float(raw_gain)
+            sale_inr = float(row.get("sale_value_inr") or 0.0)
+            days     = float(row.get("holding_period_days") or 0)
             term     = "LTCG" if days > 365 else "STCG"
             is_pos   = gain_inr >= 0
             txs.append({

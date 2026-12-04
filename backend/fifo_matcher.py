@@ -11,12 +11,13 @@ Reads:  ./data/adjusted_trades.csv
 Writes: ./data/realized_gains.csv
 """
 
+import os
 from collections import deque
 from pathlib import Path
 from typing import Any, Dict, List
 import pandas as pd
 
-DATA_DIR = Path(__file__).parent / "data"
+DATA_DIR = Path(os.environ.get("CAPTAX_DATA_DIR") or (Path(__file__).parent / "data"))
 
 
 def fifo_match(trades: pd.DataFrame) -> pd.DataFrame:
