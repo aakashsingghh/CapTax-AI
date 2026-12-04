@@ -14,13 +14,14 @@ Writes: ./data/adjusted_trades.csv
 """
 
 import logging
+import os
 import re
 from pathlib import Path
 from typing import Optional
 
 import pandas as pd
 
-DATA_DIR = Path(__file__).parent / "data"
+DATA_DIR = Path(os.environ.get("CAPTAX_DATA_DIR") or (Path(__file__).parent / "data"))
 
 logger = logging.getLogger(__name__)
 
@@ -124,7 +125,11 @@ def apply_adjustments(trades: pd.DataFrame, actions: pd.DataFrame) -> pd.DataFra
 
 def main():
     trades = pd.read_csv(DATA_DIR / "normalized_trades.csv")
-    actions = load_actions()
+    actions_path = DATA_DIR / "corporate_actions.csv"
+    if actions_path.exists():
+        actions = load_actions()
+    else:
+        actions = pd.DataFrame(columns=["Symbol", "Action Type", "Ex-Date", "Ratio/Detail"])
     adjusted = apply_adjustments(trades, actions)
     out_path = DATA_DIR / "adjusted_trades.csv"
     adjusted.to_csv(out_path, index=False)
