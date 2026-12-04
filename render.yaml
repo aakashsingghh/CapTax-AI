@@ -41,3 +41,7 @@ services:
         sync: false
       - key: SMTP_FROM
         sync: false
+      - key: DEMO_ADMIN_EMAIL
+        sync: false
+      - key: DEMO_ADMIN_PASSWORD
+        sync: false

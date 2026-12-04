@@ -1845,3 +1845,28 @@ def get_recent_transactions(user_id: str = Depends(require_auth)):
             })
 
     return sorted(txs, key=lambda x: x["date"], reverse=True)
+
+
+@app.on_event("startup")
+def _seed_optional_demo_account() -> None:
+    """Optionally create/populate a demo account from DEMO_ADMIN_EMAIL & DEMO_ADMIN_PASSWORD."""
+    demo_email = os.environ.get("DEMO_ADMIN_EMAIL", "").strip().lower()
+    demo_pwd = os.environ.get("DEMO_ADMIN_PASSWORD", "")
+    if not demo_email or not demo_pwd or not EMAIL_RE.match(demo_email) or len(demo_pwd) < 8:
+        return
+    try:
+        user = db.get_user_by_email(demo_email)
+        if not user:
+            pw_hash = bcrypt.hashpw(demo_pwd.encode(), bcrypt.gensalt()).decode()
+            user = db.create_user(
+                email=demo_email,
+                password_hash=pw_hash,
+                full_name="Demo Portfolio",
+                email_verified=True,
+            )
+            logger.info("Initialized configured demo account.")
+        if (user.get("dataset_mode") or "empty") == "empty":
+            load_sample_data_for_user(user["id"])
+            logger.info("Populated sample portfolio for configured demo account.")
+    except Exception as exc:
+        logger.warning(f"Optional demo account setup skipped: {exc}")
