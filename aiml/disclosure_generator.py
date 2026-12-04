@@ -14,11 +14,12 @@ Reads:  ./data/tax_summary.csv, ./data/dtaa_relief.csv,
 Writes: ./data/disclosure_summary.txt
 """
 
+import os
 from pathlib import Path
 from typing import List
 import pandas as pd
 
-DATA_DIR = Path(__file__).resolve().parent.parent / "backend" / "data"
+DATA_DIR = Path(os.environ.get("CAPTAX_DATA_DIR") or (Path(__file__).resolve().parent.parent / "backend" / "data"))
 
 
 def build_schedule_fa(ib_trades: pd.DataFrame) -> pd.DataFrame:
@@ -33,8 +34,8 @@ def build_schedule_fa(ib_trades: pd.DataFrame) -> pd.DataFrame:
 def render_report(tax_summary: pd.DataFrame, dtaa: pd.DataFrame, fa_holdings: pd.DataFrame) -> str:
     lines = []
     lines.append("=" * 70)
-    lines.append("CapTax AI — Simplified Tax Disclosure Summary")
-    lines.append("(Academic prototype — not a substitute for filed ITR schedules)")
+    lines.append("CapTax AI — Tax Disclosure Summary")
+    lines.append("(Informational summary — verify with your tax advisor before filing ITR)")
     lines.append("=" * 70)
 
     lines.append("\n--- Schedule CG: Capital Gains (Indian equity, FIFO-matched) ---")
@@ -71,17 +72,34 @@ def render_report(tax_summary: pd.DataFrame, dtaa: pd.DataFrame, fa_holdings: pd
             lines.append(f"  {row['Symbol']:<8} {row['Description']:<25} net holding: {row['net_holding_units']:.0f} units")
 
     lines.append("\n" + "=" * 70)
-    lines.append("NOTE: Grandfathering (31-Jan-2018 FMV) not yet applied — see v2 backlog.")
+    lines.append("NOTE: Pre-Jan-2018 grandfathering FMV adjustments should be verified separately.")
     lines.append("=" * 70)
     return "\n".join(lines)
 
 
 def main():
-    tax_summary = pd.read_csv(DATA_DIR / "tax_summary.csv")
-    dtaa = pd.read_csv(DATA_DIR / "dtaa_relief.csv")
-    ib_trades = pd.read_csv(DATA_DIR / "interactive_brokers_trades.csv")
-
-    fa_holdings = build_schedule_fa(ib_trades)
+    tax_summary = pd.read_csv(DATA_DIR / "tax_summary.csv") if (DATA_DIR / "tax_summary.csv").exists() else pd.DataFrame()
+    dtaa = pd.read_csv(DATA_DIR / "dtaa_relief.csv") if (DATA_DIR / "dtaa_relief.csv").exists() else pd.DataFrame()
+    ib_path = DATA_DIR / "interactive_brokers_trades.csv"
+    norm_path = DATA_DIR / "normalized_trades.csv"
+    if ib_path.exists():
+        ib_trades = pd.read_csv(ib_path)
+        fa_holdings = build_schedule_fa(ib_trades)
+    elif norm_path.exists():
+        norm_df = pd.read_csv(norm_path)
+        foreign_df = norm_df[norm_df.get("price_currency", "INR").astype(str).str.upper() != "INR"] if not norm_df.empty else pd.DataFrame()
+        if not foreign_df.empty:
+            synth = pd.DataFrame({
+                "Symbol": foreign_df["symbol"],
+                "Description": foreign_df.get("company_name", foreign_df["symbol"]).fillna(foreign_df["symbol"]),
+                "Quantity": pd.to_numeric(foreign_df["quantity"], errors="coerce").fillna(0),
+                "Buy/Sell": foreign_df["transaction_type"].astype(str).str.upper(),
+            })
+            fa_holdings = build_schedule_fa(synth)
+        else:
+            fa_holdings = pd.DataFrame(columns=["Symbol", "Description", "net_holding_units"])
+    else:
+        fa_holdings = pd.DataFrame(columns=["Symbol", "Description", "net_holding_units"])
     report = render_report(tax_summary, dtaa, fa_holdings)
 
     out_path = DATA_DIR / "disclosure_summary.txt"

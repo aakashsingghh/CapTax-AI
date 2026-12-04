@@ -16,11 +16,12 @@ Reads:  ./data/foreign_dividends.csv
 Writes: ./data/dtaa_relief.csv
 """
 
+import os
 from pathlib import Path
 from typing import Any, Optional
 import pandas as pd
 
-DATA_DIR = Path(__file__).resolve().parent.parent / "backend" / "data"
+DATA_DIR = Path(os.environ.get("CAPTAX_DATA_DIR") or (Path(__file__).resolve().parent.parent / "backend" / "data"))
 
 ASSUMED_INDIAN_SLAB_RATE: float = 0.30  # configurable: taxpayer's applicable slab rate
 
@@ -64,9 +65,20 @@ def compute_relief(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def main():
-    df = pd.read_csv(DATA_DIR / "foreign_dividends.csv")
-    relief = compute_relief(df)
+    div_path = DATA_DIR / "foreign_dividends.csv"
     out_path = DATA_DIR / "dtaa_relief.csv"
+    if not div_path.exists():
+        empty_cols = [
+            "Security", "financial_year", "Country of Source", "DTAA Article",
+            "gross_dividend_inr", "foreign_tax_withheld_inr",
+            "indian_tax_on_income_inr", "dtaa_relief_inr",
+            "net_indian_tax_payable_inr", "TDS Certificate Ref",
+        ]
+        pd.DataFrame(columns=empty_cols).to_csv(out_path, index=False)
+        print("No foreign dividends file found; wrote empty dtaa_relief.csv")
+        return
+    df = pd.read_csv(div_path)
+    relief = compute_relief(df)
     relief.to_csv(out_path, index=False)
 
     print(f"Computed DTAA relief for {len(relief)} foreign dividend entries")

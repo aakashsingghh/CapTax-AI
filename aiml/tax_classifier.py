@@ -19,12 +19,13 @@ Reads:  ./data/realized_gains.csv
 Writes: ./data/classified_gains.csv, ./data/tax_summary.csv
 """
 
+import os
 from pathlib import Path
 from typing import Optional
 
 import pandas as pd
 
-DATA_DIR = Path(__file__).resolve().parent.parent / "backend" / "data"
+DATA_DIR = Path(os.environ.get("CAPTAX_DATA_DIR") or (Path(__file__).resolve().parent.parent / "backend" / "data"))
 
 LTCG_THRESHOLD_DAYS = 365
 LTCG_RATE = 0.125
@@ -130,7 +131,11 @@ def summarize_tax(classified: pd.DataFrame) -> pd.DataFrame:
             "stcg_tax_inr": stcg_tax,
             "total_tax_inr": round(ltcg_tax + stcg_tax, 2),
         })
-    return pd.DataFrame(rows).sort_values("financial_year")
+    return pd.DataFrame(rows).sort_values("financial_year") if rows else pd.DataFrame(columns=[
+        "financial_year", "ltcg_gain_inr", "stcg_gain_inr",
+        "ltcg_exemption_applied_inr", "taxable_ltcg_inr",
+        "ltcg_tax_inr", "stcg_tax_inr", "total_tax_inr",
+    ])
 
 
 def main():
