@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
   CapTax AI — Login Page
-  Academic prototype — not a substitute for filed ITR schedules.
+  Sign in to manage your investment portfolio and tax summaries.
 -->
 <html lang="en">
 
@@ -303,6 +303,7 @@
     .pwd-toggle {
       position: absolute;
       right: 0.75rem;
+      z-index: 2;
       background: none;
       border: none;
       color: var(--text-muted);
@@ -480,30 +481,29 @@
     <aside class="brand-side" aria-hidden="true">
       <div class="brand-glow"></div>
       <div class="brand-content">
-        <div class="brand-badge">Multi-Broker Tax Engine</div>
-        <h1 class="brand-headline">Automated capital gains &amp; <span>DTAA relief</span>.</h1>
+        <div class="brand-badge">Portfolio &amp; Tax Insights</div>
+        <h1 class="brand-headline">Your investments, <span>clearly summarized</span>.</h1>
         <p class="brand-desc">
-          Reconcile trades across Zerodha, Groww, ICICI Direct and Interactive Brokers with compliant FIFO lot-matching
-          and Schedule FSI synthesis.
+          Bring statements from Zerodha, Groww, ICICI Direct, Interactive Brokers, and other brokers into one private workspace.
         </p>
         <div class="feature-list">
           <div class="feature-item">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
               <polyline points="20 6 9 17 4 12" />
             </svg>
-            Strict FIFO lot matching across all financial years
+            Capital gains summaries by financial year
           </div>
           <div class="feature-item">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
               <polyline points="20 6 9 17 4 12" />
             </svg>
-            Foreign dividend DTAA Article 10 relief computations
+            Foreign dividend and tax-credit summaries
           </div>
           <div class="feature-item">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
               <polyline points="20 6 9 17 4 12" />
             </svg>
-            Audit-ready disclosure report generation
+            Tax reports you can review and share with your advisor
           </div>
         </div>
       </div>
@@ -513,26 +513,54 @@
     <section class="form-side" aria-labelledby="loginHeading">
       <div class="login-card">
         <div class="card-header">
-          <h2 class="card-title" id="loginHeading">Sign in</h2>
-          <p class="card-sub">Access your tax workspace and disclosure pipeline</p>
+          <h2 class="card-title" id="loginHeading">Welcome to CapTax AI</h2>
+          <p class="card-sub" id="loginSub">Sign in to manage your portfolio and tax reports</p>
+        </div>
+
+        <div id="authModeTabs" style="display:grid;grid-template-columns:1fr 1fr;gap:0.4rem;background:var(--bg-card-inset);padding:0.3rem;border-radius:10px;border:1px solid var(--border-subtle);margin-bottom:1.25rem;" role="tablist">
+          <button type="button" id="tabSignIn" role="tab" aria-selected="true" style="padding:0.55rem;border:none;border-radius:7px;font-weight:700;font-size:0.85rem;cursor:pointer;background:var(--accent);color:#fff;">Sign in</button>
+          <button type="button" id="tabSignUp" role="tab" aria-selected="false" style="padding:0.55rem;border:none;border-radius:7px;font-weight:600;font-size:0.85rem;cursor:pointer;background:transparent;color:var(--text-secondary);">Create account</button>
         </div>
 
         <div class="alert-banner" id="alertBox" role="alert"></div>
 
+        <!-- Google OAuth (shown only when configured on server) -->
+        <div id="googleAuthWrap" style="display:none;margin-bottom:1rem;">
+          <a href="/auth/google/start" id="googleAuthBtn" style="display:flex;align-items:center;justify-content:center;gap:0.6rem;width:100%;padding:0.75rem 1rem;border-radius:10px;border:1px solid var(--border-subtle);background:var(--bg-card-inset);color:var(--text-primary);font-weight:600;font-size:0.9rem;text-decoration:none;">
+            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#EA4335" d="M12 10.2v3.9h5.4c-.2 1.2-1.5 3.6-5.4 3.6-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.2 14.6 2.3 12 2.3 6.6 2.3 2.3 6.6 2.3 12S6.6 21.7 12 21.7c6.9 0 9.6-4.8 9.6-7.3 0-.5 0-.9-.1-1.3H12z"/>
+            </svg>
+            <span>Continue with Google</span>
+          </a>
+          <div style="display:flex;align-items:center;gap:0.75rem;margin:0.9rem 0;color:var(--text-muted);font-size:0.75rem;">
+            <span style="flex:1;height:1px;background:var(--border-subtle);"></span>
+            <span>or continue with email</span>
+            <span style="flex:1;height:1px;background:var(--border-subtle);"></span>
+          </div>
+        </div>
+
+        <!-- Sign In / Sign Up Form -->
         <form id="loginForm" novalidate>
-          <div class="form-group">
-            <label class="form-label" for="userId">Account ID</label>
+          <div class="form-group" id="fullNameGroup" style="display:none;">
+            <label class="form-label" for="fullName">Full name</label>
             <div class="input-wrapper">
-              <input type="text" id="userId" name="username" class="form-input" placeholder="e.g. admin"
-                autocomplete="username" required autofocus />
+              <input type="text" id="fullName" name="name" class="form-input" placeholder="Your full name" autocomplete="name" />
             </div>
           </div>
 
           <div class="form-group">
+            <label class="form-label" for="userEmail">Email address</label>
+            <div class="input-wrapper">
+              <input type="email" id="userEmail" name="email" class="form-input" placeholder="you@example.com"
+                autocomplete="email" required autofocus />
+            </div>
+          </div>
+
+          <div class="form-group" id="passwordGroup">
             <label class="form-label" for="password">Password</label>
             <div class="input-wrapper">
-              <input type="password" id="password" name="current-password" class="form-input" placeholder="••••••••••••"
-                autocomplete="current-password" required />
+              <input type="password" id="password" name="current-password" class="form-input" placeholder="At least 8 characters"
+                autocomplete="current-password" style="padding-right: 2.75rem;" required />
               <button type="button" class="pwd-toggle" id="togglePwd" aria-label="Toggle password visibility">
                 <svg id="eyeIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                   stroke-width="2">
@@ -543,10 +571,10 @@
             </div>
           </div>
 
-          <div class="form-actions-row">
+          <div class="form-actions-row" id="signInExtras">
             <label class="remember-label">
               <input type="checkbox" id="rememberMe" />
-              <span>Remember me</span>
+              <span>Keep me signed in</span>
             </label>
             <button type="button" class="forgot-btn" id="forgotBtn">Forgot password?</button>
           </div>
@@ -557,6 +585,26 @@
           </button>
         </form>
 
+        <!-- Account Recovery / Reset Form -->
+        <form id="recoveryForm" style="display:none;" novalidate>
+          <div class="form-group" id="recEmailGroup">
+            <label class="form-label" for="recEmail">Account email</label>
+            <div class="input-wrapper">
+              <input type="email" id="recEmail" class="form-input" placeholder="you@example.com" autocomplete="email" />
+            </div>
+          </div>
+          <div class="form-group" id="recNewPwdGroup" style="display:none;">
+            <label class="form-label" for="recNewPwd">New password</label>
+            <div class="input-wrapper">
+              <input type="password" id="recNewPwd" class="form-input" placeholder="At least 8 characters" autocomplete="new-password" />
+            </div>
+          </div>
+          <button type="submit" class="btn-submit" id="recSubmitBtn">
+            <span id="recBtnText">Send recovery link</span>
+          </button>
+          <button type="button" id="backToSignInBtn" class="forgot-btn" style="display:block;margin:0.85rem auto 0;">← Back to sign in</button>
+        </form>
+
         <div class="bottom-links">
           <a href="/">← Back to home</a>
         </div>
@@ -565,11 +613,12 @@
   </main>
 
   <script type="module">
-    import { getSession, login, applyTheme } from '/static/js/auth.js';
+    import { getSession, login, signup, getProviders, forgotPassword, resetPassword, applyTheme } from '/static/js/auth.js?v=20261202';
 
-    // Check if already authenticated, redirect to next or /app
     const urlParams = new URLSearchParams(window.location.search);
     const nextTarget = urlParams.get('next') || '/app';
+    const resetToken = urlParams.get('reset_token') || '';
+    const oauthError = urlParams.get('oauth_error') || '';
 
     getSession().then(s => {
       if (s.authenticated) {
@@ -577,30 +626,122 @@
       }
     });
 
+    const alertBox = document.getElementById('alertBox');
+    const googleAuthWrap = document.getElementById('googleAuthWrap');
+
+    getProviders().then(p => {
+      if (p && p.google_enabled && googleAuthWrap) {
+        googleAuthWrap.style.display = 'block';
+      }
+    });
+
+    if (oauthError) {
+      alertBox.className = 'alert-banner error';
+      alertBox.textContent = 'Google sign-in could not be completed. Please try again or use your email and password.';
+    }
+
     // Theme button
-    const themeToggle = document.getElementById('themeToggle');
-    themeToggle?.addEventListener('click', () => {
+    document.getElementById('themeToggle')?.addEventListener('click', () => {
       const cur = document.documentElement.getAttribute('data-theme') || 'dark';
-      const next = cur === 'dark' ? 'light' : 'dark';
-      applyTheme(next);
+      applyTheme(cur === 'dark' ? 'light' : 'dark');
     });
 
     // Password visibility
     const togglePwd = document.getElementById('togglePwd');
     const pwdInput = document.getElementById('password');
+    const eyeIcon = document.getElementById('eyeIcon');
     togglePwd?.addEventListener('click', () => {
-      const isText = pwdInput.type === 'text';
-      pwdInput.type = isText ? 'password' : 'text';
+      const show = pwdInput.type === 'password';
+      pwdInput.type = show ? 'text' : 'password';
+      togglePwd.setAttribute('aria-pressed', String(show));
+      togglePwd.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+      if (eyeIcon) {
+        eyeIcon.innerHTML = show
+          ? '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>'
+          : '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>';
+      }
     });
+
+    // Mode switching: signin | signup | recovery
+    let authMode = 'signin';
+    const tabSignIn = document.getElementById('tabSignIn');
+    const tabSignUp = document.getElementById('tabSignUp');
+    const loginForm = document.getElementById('loginForm');
+    const recoveryForm = document.getElementById('recoveryForm');
+    const fullNameGroup = document.getElementById('fullNameGroup');
+    const signInExtras = document.getElementById('signInExtras');
+    const btnText = document.getElementById('btnText');
+    const loginHeading = document.getElementById('loginHeading');
+    const loginSub = document.getElementById('loginSub');
+    const modeTabs = document.getElementById('authModeTabs');
+
+    function setAuthMode(mode) {
+      authMode = mode;
+      alertBox.className = 'alert-banner';
+      alertBox.textContent = '';
+
+      if (mode === 'recovery') {
+        loginForm.style.display = 'none';
+        recoveryForm.style.display = 'block';
+        modeTabs.style.display = 'none';
+        if (resetToken) {
+          loginHeading.textContent = 'Choose a new password';
+          loginSub.textContent = 'Enter a new password for your CapTax AI account';
+          document.getElementById('recEmailGroup').style.display = 'none';
+          document.getElementById('recNewPwdGroup').style.display = 'block';
+          document.getElementById('recBtnText').textContent = 'Update password';
+        } else {
+          loginHeading.textContent = 'Reset your password';
+          loginSub.textContent = 'Enter your email address to receive a recovery link';
+          document.getElementById('recEmailGroup').style.display = 'block';
+          document.getElementById('recNewPwdGroup').style.display = 'none';
+          document.getElementById('recBtnText').textContent = 'Send recovery link';
+        }
+        return;
+      }
+
+      loginForm.style.display = 'block';
+      recoveryForm.style.display = 'none';
+      modeTabs.style.display = 'grid';
+
+      const isSignUp = mode === 'signup';
+      tabSignIn.style.background = isSignUp ? 'transparent' : 'var(--accent)';
+      tabSignIn.style.color = isSignUp ? 'var(--text-secondary)' : '#fff';
+      tabSignIn.setAttribute('aria-selected', String(!isSignUp));
+      tabSignUp.style.background = isSignUp ? 'var(--accent)' : 'transparent';
+      tabSignUp.style.color = isSignUp ? '#fff' : 'var(--text-secondary)';
+      tabSignUp.setAttribute('aria-selected', String(isSignUp));
+
+      fullNameGroup.style.display = isSignUp ? 'block' : 'none';
+      signInExtras.style.display = isSignUp ? 'none' : 'flex';
+      pwdInput.setAttribute('autocomplete', isSignUp ? 'new-password' : 'current-password');
+      btnText.textContent = isSignUp ? 'Create account' : 'Sign in';
+      loginHeading.textContent = isSignUp ? 'Create your account' : 'Welcome back';
+      loginSub.textContent = isSignUp
+        ? 'Save your portfolio, broker imports, and tax summaries securely'
+        : 'Sign in to manage your portfolio and tax reports';
+    }
+
+    tabSignIn?.addEventListener('click', () => setAuthMode('signin'));
+    tabSignUp?.addEventListener('click', () => setAuthMode('signup'));
+    document.getElementById('forgotBtn')?.addEventListener('click', () => setAuthMode('recovery'));
+    document.getElementById('backToSignInBtn')?.addEventListener('click', () => {
+      if (resetToken) window.history.replaceState({}, '', '/login');
+      setAuthMode('signin');
+    });
+
+    if (resetToken) {
+      setAuthMode('recovery');
+    } else if (urlParams.get('mode') === 'signup') {
+      setAuthMode('signup');
+    }
 
     // Lockout countdown timer
     let lockoutTimer = null;
     function startLockoutCountdown(seconds) {
       let remaining = seconds;
-      const alertBox = document.getElementById('alertBox');
       const submitBtn = document.getElementById('submitBtn');
       submitBtn.disabled = true;
-
       clearInterval(lockoutTimer);
       lockoutTimer = setInterval(() => {
         if (remaining <= 0) {
@@ -616,52 +757,82 @@
       }, 1000);
     }
 
-    // Forgot password guidance
-    document.getElementById('forgotBtn')?.addEventListener('click', () => {
-      alertBox.className = 'alert-banner warning';
-      alertBox.innerHTML = 'For local installations, administrator credentials are configured in your environment via <code>ADMIN_ID</code> and <code>ADMIN_PASSWORD_HASH</code>. Consult your server configuration or system administrator to reset.';
-    });
-
-    // Handle Form Submission
-    const form = document.getElementById('loginForm');
-    const alertBox = document.getElementById('alertBox');
+    // Handle Sign In / Sign Up Submission
     const submitBtn = document.getElementById('submitBtn');
     const spinner = document.getElementById('spinner');
-    const btnText = document.getElementById('btnText');
 
-    form.addEventListener('submit', async (e) => {
+    loginForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const id = document.getElementById('userId').value.trim();
+      const email = document.getElementById('userEmail').value.trim();
       const password = pwdInput.value;
+      const fullName = document.getElementById('fullName').value.trim();
 
-      if (!id || !password) {
+      if (!email || !password) {
         alertBox.className = 'alert-banner error';
-        alertBox.textContent = 'Please enter both ID and password.';
+        alertBox.textContent = 'Please enter your email and password.';
+        return;
+      }
+      if (authMode === 'signup' && password.length < 8) {
+        alertBox.className = 'alert-banner error';
+        alertBox.textContent = 'Password must be at least 8 characters long.';
         return;
       }
 
       submitBtn.disabled = true;
       spinner.style.display = 'inline-block';
-      btnText.textContent = 'Verifying...';
+      btnText.textContent = authMode === 'signup' ? 'Creating account...' : 'Signing in...';
       alertBox.className = 'alert-banner';
       alertBox.textContent = '';
 
-      const res = await login(id, password);
+      const res = authMode === 'signup'
+        ? await signup(fullName, email, password)
+        : await login(email, password);
 
       spinner.style.display = 'none';
-      btnText.textContent = 'Sign in';
+      btnText.textContent = authMode === 'signup' ? 'Create account' : 'Sign in';
       submitBtn.disabled = false;
 
       if (res.ok) {
         window.location.replace(nextTarget);
+      } else if (res.retryAfter) {
+        startLockoutCountdown(res.retryAfter);
       } else {
-        if (res.retryAfter) {
-          startLockoutCountdown(res.retryAfter);
-        } else {
-          alertBox.className = 'alert-banner error';
-          alertBox.textContent = res.error || 'Invalid ID or password';
-        }
+        alertBox.className = 'alert-banner error';
+        alertBox.textContent = res.error || 'Authentication failed.';
       }
+    });
+
+    // Handle Password Recovery Submission
+    recoveryForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      alertBox.className = 'alert-banner';
+      alertBox.textContent = '';
+
+      if (resetToken) {
+        const newPwd = document.getElementById('recNewPwd').value;
+        if (!newPwd || newPwd.length < 8) {
+          alertBox.className = 'alert-banner error';
+          alertBox.textContent = 'Password must be at least 8 characters long.';
+          return;
+        }
+        const res = await resetPassword(resetToken, newPwd);
+        alertBox.className = res.ok ? 'alert-banner warning' : 'alert-banner error';
+        alertBox.textContent = res.message;
+        if (res.ok) {
+          setTimeout(() => { window.location.replace('/login'); }, 1400);
+        }
+        return;
+      }
+
+      const email = document.getElementById('recEmail').value.trim();
+      if (!email) {
+        alertBox.className = 'alert-banner error';
+        alertBox.textContent = 'Please enter your email address.';
+        return;
+      }
+      const res = await forgotPassword(email);
+      alertBox.className = res.ok ? 'alert-banner warning' : 'alert-banner error';
+      alertBox.textContent = res.message || 'Could not process recovery request.';
     });
   </script>
 </body>

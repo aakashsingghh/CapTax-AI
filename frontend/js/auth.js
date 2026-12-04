@@ -44,27 +44,105 @@ export async function getSession() {
 }
 
 /**
- * Log in with ID and password.
- * @param {string} id
+ * Log in with email and password.
+ * @param {string} email
  * @param {string} password
- * @returns {Promise<{ok: boolean, error: string|null, retryAfter: number|null}>}
+ * @returns {Promise<{ok: boolean, error: string|null, retryAfter: number|null, user?: object}>}
  */
-export async function login(id, password) {
+export async function login(email, password) {
   try {
     const res = await fetch(`${AUTH_API}/auth/login`, {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id, password }),
+      body: JSON.stringify({ email, password }),
     });
-    if (res.ok) return { ok: true, error: null, retryAfter: null };
+    if (res.ok) {
+      const data = await res.json().catch(() => ({}));
+      return { ok: true, error: null, retryAfter: null, user: data.user };
+    }
     const body = await res.json().catch(() => ({}));
     const retryAfter = res.status === 429
       ? parseInt(res.headers.get('Retry-After') || '60', 10)
       : null;
-    return { ok: false, error: body.detail || 'Invalid ID or password', retryAfter };
+    return { ok: false, error: body.detail || 'Invalid email or password.', retryAfter };
   } catch {
-    return { ok: false, error: 'Cannot reach server — is the backend running?', retryAfter: null };
+    return { ok: false, error: 'Cannot reach server — please try again shortly.', retryAfter: null };
+  }
+}
+
+/**
+ * Create a new customer account.
+ * @param {string} fullName
+ * @param {string} email
+ * @param {string} password
+ * @returns {Promise<{ok: boolean, error: string|null, user?: object}>}
+ */
+export async function signup(fullName, email, password) {
+  try {
+    const res = await fetch(`${AUTH_API}/auth/signup`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ full_name: fullName, email, password }),
+    });
+    if (res.ok) {
+      const data = await res.json().catch(() => ({}));
+      return { ok: true, error: null, user: data.user };
+    }
+    const body = await res.json().catch(() => ({}));
+    return { ok: false, error: body.detail || 'Could not create account.' };
+  } catch {
+    return { ok: false, error: 'Cannot reach server — please try again shortly.' };
+  }
+}
+
+/**
+ * Query configured auth providers (Google OAuth, email delivery).
+ * @returns {Promise<{google_enabled: boolean, email_delivery_configured: boolean}>}
+ */
+export async function getProviders() {
+  try {
+    const res = await fetch(`${AUTH_API}/auth/providers`, { credentials: 'include' });
+    if (res.ok) return await res.json();
+  } catch { /* ignore */ }
+  return { google_enabled: false, email_delivery_configured: false };
+}
+
+/**
+ * Request a password reset email.
+ */
+export async function forgotPassword(email) {
+  try {
+    const res = await fetch(`${AUTH_API}/auth/forgot-password`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email }),
+    });
+    const body = await res.json().catch(() => ({}));
+    return { ok: res.ok && body.ok !== false, ...body };
+  } catch {
+    return { ok: false, message: 'Cannot reach server — please try again shortly.' };
+  }
+}
+
+/**
+ * Complete password reset with a recovery token.
+ */
+export async function resetPassword(token, newPassword) {
+  try {
+    const res = await fetch(`${AUTH_API}/auth/reset-password`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token, new_password: newPassword }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (res.ok) return { ok: true, message: body.message };
+    return { ok: false, message: body.detail || 'Reset link is invalid or expired.' };
+  } catch {
+    return { ok: false, message: 'Cannot reach server — please try again shortly.' };
   }
 }
 
