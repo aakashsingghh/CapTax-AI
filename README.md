@@ -212,6 +212,12 @@ CapTax AI includes a root [render.yaml](render.yaml) Blueprint and [Dockerfile](
 | `GOOGLE_CLIENT_SECRET` | Optional | Enables **Continue with Google** |
 | `GOOGLE_REDIRECT_URI` | Optional | Set to `https://<your-service>.onrender.com/auth/google/callback` (add this exact URL in Google Cloud Console Authorized Redirect URIs) |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Optional | Enables password recovery and email-change verification emails |
+| `DEMO_ADMIN_EMAIL`, `DEMO_ADMIN_PASSWORD` | Optional | If both are set (password ≥ 8 chars), creates that demo account once and loads the synthetic sample portfolio into its isolated workspace on startup without overwriting existing data |
+
+### Live Demo Account Setup
+1. **Option A (via UI):** Open `https://<your-service>.onrender.com/login`, switch to **Create account**, sign up your demo email/password, then open **Import Files → Try Sample Portfolio** to populate the 540-trade synthetic multi-broker dataset.
+2. **Option B (via Render Env Vars):** Set `DEMO_ADMIN_EMAIL` and `DEMO_ADMIN_PASSWORD` in the Render Dashboard before deploy; the server will create the account and populate synthetic sample data automatically on first startup.
+3. **Sample Upload Files:** Four harmless synthetic files are included in `demo_samples/` (`zerodha_equity_2024_25.csv`, `groww_trades_2024_25.xlsx`, `ibkr_us_equity_2024_25.txt`, `icici_direct_statement_2024.pdf`) for demonstrating CSV, Excel, TXT, and PDF statement uploads.
 
 ### Free-Tier Demo Limits
 - **Render Free Web Service:** Spins down after ~15 minutes of inactivity; the next request takes ~30–60 seconds to wake up. Render's local filesystem is ephemeral, so all durable state lives in Supabase Postgres and Supabase Storage.

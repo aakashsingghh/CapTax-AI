@@ -1,0 +1,29 @@
+%PDF-1.4
+1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj
+2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj
+3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >> endobj
+4 0 obj << /Length 321 >> stream
+BT
+/F1 10 Tf
+40 760 Td
+16 TL
+(Symbol,Trade Date,Trade Type,Quantity,Price,Exchange,Trade ID) Tj T*
+(WIPRO,2023-06-20,BUY,30,385.00,NSE,IC-DEMO-201) Tj T*
+(WIPRO,2024-09-12,SELL,30,545.00,NSE,IC-DEMO-202) Tj T*
+(SBIN,2024-05-15,BUY,18,815.00,NSE,IC-DEMO-203) Tj T*
+(SBIN,2025-01-10,SELL,18,760.00,NSE,IC-DEMO-204) Tj T*
+ET
+endstream endobj
+5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000000613 00000 n 
+trailer << /Size 6 /Root 1 0 R >>
+startxref
+683
+%%EOF
