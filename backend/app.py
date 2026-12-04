@@ -282,7 +282,13 @@ def require_auth(captax_session: str | None = Cookie(default=None)) -> str:
 # ---------------------------------------------------------------------------
 # FastAPI app
 # ---------------------------------------------------------------------------
-app = FastAPI(title="CapTax AI API", version="0.2.0")
+import inspect as _inspect
+
+_app_kwargs: dict = {"title": "CapTax AI API", "version": "0.2.0"}
+if "telemetry" in _inspect.signature(FastAPI.__init__).parameters:
+    _app_kwargs["telemetry"] = {"logs": False}
+
+app = FastAPI(**_app_kwargs)
 
 # CORS — allow frontend origins with credentials
 _ALLOWED_ORIGINS = [
