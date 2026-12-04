@@ -1,16 +1,13 @@
 <!DOCTYPE html>
 <!--
-  CapTax AI — Multi-Broker Capital Gains & Foreign Asset Tax Disclosure Engine
-  Frontend Rebuild: Datara Reference Theme & Architecture with Dark/Light Support
-  Owner: Akash Singh Chauhan (Frontend & QA Lead)
-  Connected to Backend: http://localhost:8001
+  CapTax AI — Portfolio & Capital Gains Tax Dashboard
 -->
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0c0c0e" id="metaThemeColor" />
-  <title>CapTax AI — Multi-Broker Tax &amp; Portfolio Engine</title>
+  <title>CapTax AI — Portfolio and Tax Summaries</title>
   
   <!-- Zero-flash theme initialization script (runs before first paint) -->
   <script>
@@ -742,7 +739,7 @@
     }
 
     /* ==========================================================================
-       4. INSIGHTS & PIPELINE LOG (replaces News Feed)
+       4. INSIGHTS (replaces News Feed)
        ========================================================================== */
     .insights-grid {
       display: grid;
@@ -1181,108 +1178,6 @@
       font-size: 0.8rem;
       color: var(--text-secondary);
       line-height: 1.5;
-    }
-
-    /* ==========================================================================
-       ACTIVITY PAGE: Stepper & History
-       ========================================================================== */
-    .stepper-card {
-      background: var(--bg-card);
-      border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-xl);
-      padding: 2rem;
-      margin-bottom: 1.5rem;
-    }
-
-    .stepper-list {
-      display: flex;
-      flex-direction: column;
-      gap: 1rem;
-      margin-top: 1.5rem;
-      position: relative;
-    }
-
-    .stepper-step {
-      display: flex;
-      align-items: flex-start;
-      gap: 1rem;
-      position: relative;
-    }
-
-    .stepper-step:not(:last-child)::after {
-      content: '';
-      position: absolute;
-      left: 17px;
-      top: 36px;
-      width: 2px;
-      height: calc(100% - 10px);
-      background: var(--connector-line);
-      z-index: 1;
-    }
-
-    .step-icon-bubble {
-      width: 36px;
-      height: 36px;
-      border-radius: 50%;
-      background: var(--bg-card-inset);
-      border: 2px solid var(--border-subtle);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-weight: 800;
-      font-size: 0.82rem;
-      color: var(--text-muted);
-      z-index: 2;
-      flex-shrink: 0;
-      transition: all 0.2s ease;
-    }
-
-    .stepper-step.completed .step-icon-bubble {
-      background: var(--positive);
-      border-color: var(--positive);
-      color: var(--accent-contrast);
-    }
-
-    .stepper-step.running .step-icon-bubble {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: var(--accent-contrast);
-      animation: pulse 1.2s infinite;
-    }
-
-    @keyframes pulse {
-      0% { box-shadow: 0 0 0 0 var(--focus-ring); }
-      70% { box-shadow: 0 0 0 10px rgba(240, 80, 45, 0); }
-      100% { box-shadow: 0 0 0 0 rgba(240, 80, 45, 0); }
-    }
-
-    .step-content {
-      flex: 1;
-      padding-top: 0.2rem;
-    }
-
-    .step-name-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-
-    .step-name {
-      font-size: 0.92rem;
-      font-weight: 700;
-      color: var(--text-primary);
-    }
-
-    .step-owner-tag {
-      font-size: 0.72rem;
-      color: var(--text-muted);
-      font-weight: 600;
-    }
-
-    .step-desc {
-      font-size: 0.78rem;
-      color: var(--text-secondary);
-      margin-top: 0.2rem;
     }
 
     /* ==========================================================================
@@ -2124,6 +2019,231 @@
     @media (max-width: 400px) {
       .insights-summary-row { grid-template-columns: 1fr; }
     }
+
+    /* Camera Capture Modal */
+    .camera-modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(4px);
+      z-index: 1200;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+    .camera-modal-overlay.open { display: flex; }
+    .camera-modal {
+      width: 100%;
+      max-width: 560px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xl);
+      padding: 1.5rem;
+      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.35);
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+    .camera-preview-frame {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #0c0c0e;
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--border-subtle);
+    }
+    .camera-preview-frame video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .camera-status-msg {
+      padding: 0.75rem 1rem;
+      border-radius: var(--radius-md);
+      font-size: 0.84rem;
+      line-height: 1.45;
+      background: var(--bg-card-inset);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      display: none;
+    }
+    .camera-status-msg.error {
+      background: var(--negative-subtle);
+      border-color: var(--negative);
+      color: var(--negative);
+    }
+
+    /* Print-only helpers (hidden on screen) */
+    .print-only-header,
+    .print-only-disclaimer {
+      display: none;
+    }
+
+    /* =========================================================================
+       PRINT / PDF STYLESHEET — Clean A4 Tax Report Output
+       ========================================================================= */
+    @page {
+      size: A4 landscape;
+      margin: 12mm;
+    }
+    @media print {
+      * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      html, body {
+        background: #ffffff !important;
+        color: #111827 !important;
+        font-size: 10pt !important;
+        line-height: 1.4 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: visible !important;
+      }
+      /* Hide all app chrome, navigation, settings/profile drawer, buttons, modals, and non-tax pages */
+      .header,
+      .offline-banner,
+      .toast-container,
+      .settings-drawer,
+      .drawer-overlay,
+      .app-footer,
+      .tax-subnav,
+      .report-btn,
+      .report-actions,
+      .btn-run-pipeline,
+      .assumptions-panel,
+      .camera-modal-overlay,
+      .ins-tooltip,
+      #page-dashboard,
+      #page-investments,
+      #page-brokers,
+      #page-import,
+      #page-insights {
+        display: none !important;
+      }
+      .app-container {
+        max-width: 100% !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: visible !important;
+      }
+      #page-tax {
+        display: block !important;
+      }
+      #page-tax > .card {
+        background: #ffffff !important;
+        border: none !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        overflow: visible !important;
+      }
+      .print-only-header {
+        display: flex !important;
+        justify-content: space-between;
+        align-items: flex-end;
+        border-bottom: 2px solid #111827;
+        padding-bottom: 6pt;
+        margin-bottom: 12pt;
+      }
+      .print-only-title {
+        font-size: 14pt;
+        font-weight: 800;
+        color: #111827;
+      }
+      .print-only-meta {
+        font-size: 9pt;
+        color: #4b5563;
+      }
+      .print-only-disclaimer {
+        display: block !important;
+        margin-top: 12pt;
+        padding-top: 6pt;
+        border-top: 1px solid #d1d5db;
+        font-size: 8.5pt;
+        color: #4b5563;
+      }
+      .card-title { color: #111827 !important; font-size: 12pt !important; }
+      .card-sub { color: #4b5563 !important; font-size: 9pt !important; }
+      .table-responsive {
+        overflow: visible !important;
+        width: 100% !important;
+      }
+      .data-table {
+        width: 100% !important;
+        border-collapse: collapse !important;
+        table-layout: auto !important;
+        font-size: 8.8pt !important;
+      }
+      .data-table thead {
+        display: table-header-group !important;
+      }
+      .data-table tr {
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+      }
+      .data-table th,
+      .data-table td {
+        padding: 5pt 6pt !important;
+        border: 1px solid #d1d5db !important;
+        color: #111827 !important;
+        white-space: normal !important;
+        word-break: break-word !important;
+        background: #ffffff !important;
+      }
+      .data-table th {
+        background: #f3f4f6 !important;
+        font-weight: 700 !important;
+      }
+      .report-pre {
+        background: #ffffff !important;
+        color: #111827 !important;
+        border: 1px solid #d1d5db !important;
+        white-space: pre-wrap !important;
+        word-break: break-word !important;
+        font-size: 8.8pt !important;
+        padding: 10pt !important;
+        overflow: visible !important;
+      }
+      .dtaa-accordion-body {
+        display: block !important;
+      }
+      /* Print only the tax report the customer selected. */
+      body.print-tax-cg #subtab-content-fsi,
+      body.print-tax-cg #subtab-content-report,
+      body.print-tax-fsi #subtab-content-cg,
+      body.print-tax-fsi #subtab-content-report,
+      body.print-tax-report #subtab-content-cg,
+      body.print-tax-report #subtab-content-fsi { display: none !important; }
+      body.print-tax-cg #subtab-content-cg,
+      body.print-tax-fsi #subtab-content-fsi,
+      body.print-tax-report #subtab-content-report { display: block !important; }
+      body.print-tax-report #page-tax { page: tax-report; }
+      @page tax-report { size: A4 portrait; margin: 14mm; }
+      #page-tax .card-header-bar,
+      #page-tax > .card > div[id^="subtab-content-"] > div:first-child {
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+      }
+      #page-tax .report-pre {
+        max-height: none !important;
+        overflow: visible !important;
+        white-space: pre-wrap !important;
+        overflow-wrap: anywhere !important;
+        font-family: Arial, sans-serif !important;
+        line-height: 1.45 !important;
+      }
+      #page-tax table { page-break-inside: auto !important; }
+      #page-tax thead { display: table-header-group !important; }
+      #page-tax tr { page-break-inside: avoid !important; }
+      #page-tax .print-only-disclaimer { break-inside: avoid; }
+    }
   </style>
 </head>
 <body>
@@ -2136,9 +2256,9 @@
     <div class="offline-banner" id="offlineBanner">
       <div style="display: flex; align-items: center; gap: 0.6rem;">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
-        <span>Cannot reach CapTax AI backend at <strong id="offlineUrlDisplay">http://localhost:8001</strong>. Please check that Uvicorn is active.</span>
+        <span>Unable to reach the CapTax AI service right now. Please refresh or try again in a moment.</span>
       </div>
-      <button class="report-btn" onclick="checkBackendHealth(true)" style="background: rgba(255,255,255,0.2); border: none; color: var(--accent-contrast);">Retry Connection</button>
+      <button class="report-btn" onclick="checkBackendHealth(true)" style="background: rgba(255,255,255,0.2); border: none; color: var(--accent-contrast);">Retry</button>
     </div>
 
     <!-- MAIN APP HEADER -->
@@ -2146,7 +2266,6 @@
       <!-- Left: Datara style logo -->
       <a class="brand" onclick="switchTab('dashboard')">
         <div class="brand-logo">CapTax<span>AI</span></div>
-        <div class="brand-badge">Round 2 Prototype</div>
       </a>
 
       <!-- Center: Pill Navigation -->
@@ -2175,10 +2294,6 @@
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><path d="M12 8v4l3 3"></path></svg>
           Insights
         </button>
-        <button class="nav-pill" id="tab-activity" onclick="switchTab('activity')">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
-          Activity
-        </button>
       </nav>
 
       <!-- Right: Action Buttons -->
@@ -2190,15 +2305,9 @@
         </div>
 
         <!-- Upload Files Action Button -->
-        <button class="btn-run-pipeline" onclick="switchTab('import')" style="background: var(--bg-card); border: 1px solid var(--accent); color: var(--accent); box-shadow: none;">
+        <button class="btn-run-pipeline" onclick="switchTab('import')">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
-          <span>Upload Files</span>
-        </button>
-
-        <!-- Run Pipeline Header Action -->
-        <button class="btn-run-pipeline" id="headerRunPipelineBtn" onclick="triggerPipelineRun()">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
-          <span>Run Pipeline</span>
+          <span>Import Statements</span>
         </button>
 
         <!-- Refresh Button -->
@@ -2212,21 +2321,21 @@
         </button>
 
         <!-- Settings Drawer Toggle -->
-        <button class="icon-btn settings-toggle-btn" id="btnSettingsToggle" title="Settings (Configure API base &amp; preferences)" aria-label="Settings" onclick="toggleSettingsDrawer(true)">
+        <button class="icon-btn settings-toggle-btn" id="btnSettingsToggle" title="Settings (Profile &amp; preferences)" aria-label="Settings" onclick="toggleSettingsDrawer(true)">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
           <span class="settings-btn-label">Settings</span>
         </button>
 
         <!-- User Avatar & Dropdown -->
         <div class="avatar-chip-container" style="position: relative;">
-          <div class="avatar-chip" id="avatarChip" title="Account Menu" onclick="toggleUserDropdown(event)">AC</div>
+          <div class="avatar-chip" id="avatarChip" title="Account Menu" onclick="toggleUserDropdown(event)">CT</div>
           <div class="user-dropdown" id="userDropdown">
             <div style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 0.2rem; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600;">Signed in as</div>
-            <div style="font-size: 0.9rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.75rem;" id="userDisplayId">admin</div>
+            <div style="font-size: 0.9rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.75rem; word-break: break-word;" id="userDisplayId">Account</div>
             <hr style="border: 0; border-top: 1px solid var(--border-subtle); margin-bottom: 0.5rem;" />
             <button onclick="toggleSettingsDrawer(true); toggleUserDropdown();" style="width: 100%; display: flex; align-items: center; gap: 0.5rem; text-align: left; background: none; border: none; font-size: 0.84rem; color: var(--text-secondary); font-weight: 500; cursor: pointer; padding: 0.4rem 0.5rem; border-radius: var(--radius-sm); margin-bottom: 0.25rem;">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
-              Settings &amp; API Config
+              Profile &amp; Settings
             </button>
             <a href="/" style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.84rem; color: var(--text-secondary); text-decoration: none; padding: 0.4rem 0.5rem; border-radius: var(--radius-sm); margin-bottom: 0.25rem;">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
@@ -2364,14 +2473,14 @@
             </div>
           </div>
 
-          <!-- 3. INSIGHTS & PIPELINE LOG CARD (Replaces News Feed) -->
+          <!-- 3. BROKER STATUS & TAX ADVISORY CARD -->
           <div class="card">
             <div class="card-header-bar">
               <div>
-                <div class="card-title">Insights &amp; Pipeline log</div>
-                <div class="card-sub">Multi-Broker Status &amp; Compliance Advisory</div>
+                <div class="card-title">Connected Brokers &amp; Tax Advisory</div>
+                <div class="card-sub">Multi-Broker Status &amp; Compliance Summary</div>
               </div>
-              <button class="card-arrow-btn" title="View Ingestion Pipeline" onclick="switchTab('activity')">
+              <button class="card-arrow-btn" title="Open Portfolio Insights" onclick="switchTab('insights')">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg>
               </button>
             </div>
@@ -2385,27 +2494,17 @@
                 </div>
               </div>
 
-              <!-- Right Column: Compliance Insights -->
+              <!-- Right Column: Plain-Language Tax Insights -->
               <div>
-                <div style="font-size: 0.8rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; margin-bottom: 0.75rem;">Tax Intelligence &amp; Set-Off</div>
+                <div style="font-size: 0.8rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; margin-bottom: 0.75rem;">Tax Insights &amp; Loss Offsets</div>
                 <div class="insight-cards-col" id="dashboardInsightsList">
-                  <div class="insight-card highlight">
-                    <div class="insight-header">
-                      <span>FY2024-25 STCG Loss Available</span>
-                      <span class="insight-badge">Section 70</span>
-                    </div>
-                    <div class="insight-text">
-                      Realized Short-Term Capital Loss of <strong>₹46,41,568.20</strong> can be set off against taxable LTCG (₹1.31 Cr), reducing current-year tax, or carried forward for 8 consecutive Assessment Years under Section 74.
-                    </div>
-                  </div>
-
                   <div class="insight-card">
                     <div class="insight-header">
-                      <span>DTAA Article 25 Foreign Tax Credit</span>
-                      <span class="insight-badge" style="background: var(--positive-subtle); color: var(--positive);">Relief Claimed</span>
+                      <span>Tax Summary Insights</span>
+                      <span class="insight-badge">Overview</span>
                     </div>
                     <div class="insight-text">
-                      <strong>₹2,06,847.15</strong> foreign tax withheld on US dividends via Interactive Brokers has been claimed as foreign tax relief. Mandatory <strong>Form 67</strong> e-filing required before ITR submission.
+                      Import your broker statements to see how investment losses and overseas tax credits can reduce your tax bill.
                     </div>
                   </div>
                 </div>
@@ -2701,16 +2800,16 @@
         <div class="card-header-bar">
           <div>
             <div class="card-title">Broker Statements &amp; Accounts</div>
-            <div class="card-sub">Multi-broker statement ingestion, normalization &amp; corporate actions sync</div>
+            <div class="card-sub">View your connected brokers and imported statements</div>
           </div>
           <div style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
             <button class="btn-run-pipeline" onclick="switchTab('import')" style="background: var(--bg-card); border: 1px solid var(--accent); color: var(--accent); box-shadow: none;">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
               Upload Statements
             </button>
-            <button class="btn-run-pipeline" onclick="triggerPipelineRun()">
+            <button class="btn-run-pipeline" id="recalcBtnBrokers" onclick="recalculateTaxes()">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
-              Sync All Brokers
+              Recalculate Summary
             </button>
           </div>
         </div>
@@ -2720,12 +2819,12 @@
           <div style="display: flex; align-items: center; gap: 0.75rem;">
             <span class="hero-tag" id="datasetBadge" style="background: var(--warning-subtle); color: var(--warning); border-color: var(--warning);">Sample Data</span>
             <div style="font-size: 0.85rem; color: var(--text-secondary);" id="datasetDescription">
-              Showing 540 synthetic demo trades across 4 sample brokers. Upload your own statements to compute personalized capital gains.
+              Sample portfolio with 540 trades across four brokers. Import your own statements to see your personalized portfolio and tax summary.
             </div>
           </div>
           <div style="display: flex; gap: 0.5rem;" id="datasetActionBtns">
             <button class="btn-secondary" onclick="switchTab('import')" style="padding: 0.4rem 0.9rem; font-size: 0.8rem; cursor: pointer;">Upload Statements →</button>
-            <button class="btn-secondary" id="btnResetSample" onclick="resetToSampleData()" style="padding: 0.4rem 0.9rem; font-size: 0.8rem; cursor: pointer; display: none;">Reset to Sample</button>
+            <button class="btn-secondary" id="btnResetSample" onclick="loadSampleData()" style="padding: 0.4rem 0.9rem; font-size: 0.8rem; cursor: pointer;">Try Sample Portfolio</button>
           </div>
         </div>
 
@@ -2734,28 +2833,6 @@
         </div>
       </div>
 
-      <!-- Ingestion Schema Normalization Spec Card -->
-      <div class="card">
-        <div class="card-title" style="margin-bottom: 0.5rem;">Normalized Trade Schema Standard</div>
-        <div class="card-sub" style="margin-bottom: 1.25rem;">Four varied broker formats consolidated into 15 uniform audit columns:</div>
-        <div style="display: flex; flex-wrap: wrap; gap: 0.5rem;">
-          <span class="hero-sub-pill">broker</span>
-          <span class="hero-sub-pill">symbol</span>
-          <span class="hero-sub-pill">company_name</span>
-          <span class="hero-sub-pill">isin</span>
-          <span class="hero-sub-pill">trade_date</span>
-          <span class="hero-sub-pill">transaction_type (BUY/SELL)</span>
-          <span class="hero-sub-pill">quantity</span>
-          <span class="hero-sub-pill">price</span>
-          <span class="hero-sub-pill">price_currency</span>
-          <span class="hero-sub-pill">fx_rate_to_inr</span>
-          <span class="hero-sub-pill">price_inr</span>
-          <span class="hero-sub-pill">gross_amount_inr</span>
-          <span class="hero-sub-pill">charges_inr</span>
-          <span class="hero-sub-pill">exchange</span>
-          <span class="hero-sub-pill">source_ref</span>
-        </div>
-      </div>
     </section>
 
     <!-- ======================================================================
@@ -2767,7 +2844,7 @@
         <div class="card-header-bar" style="margin-bottom: 1.5rem;">
           <div>
             <div class="card-title">Import Trade Statements</div>
-            <div class="card-sub">Upload CSV, Excel, PDF, TXT or camera photos with smart schema mapping</div>
+            <div class="card-sub">Upload CSV, Excel, PDF, text files, or clear photos of your statements</div>
           </div>
           <div style="display: flex; gap: 0.5rem;">
             <button class="btn-secondary" onclick="resetImportWizard()" style="padding: 0.4rem 0.9rem; font-size: 0.8rem; cursor: pointer;">New Import</button>
@@ -2824,12 +2901,17 @@
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
                 Choose Files
               </button>
-              <button type="button" class="btn-secondary" onclick="triggerFilePicker('filePickerCamera')" style="padding: 0.55rem 1.15rem; border-radius: var(--radius-pill); font-size: 0.85rem; font-weight: 700; display: flex; align-items: center; gap: 0.45rem; cursor: pointer;">
+              <button type="button" class="btn-secondary" id="btnTakeCameraPhoto" onclick="openCameraCapture()" style="padding: 0.55rem 1.15rem; border-radius: var(--radius-pill); font-size: 0.85rem; font-weight: 700; display: flex; align-items: center; gap: 0.45rem; cursor: pointer;">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
                 Take Photo with Camera
               </button>
             </div>
           </div>
+
+          <label style="display:flex; align-items:flex-start; gap:0.65rem; margin-top:0.9rem; padding:0.8rem 1rem; border:1px solid var(--border-subtle); border-radius:var(--radius-md); background:var(--bg-card-inset); font-size:0.8rem; color:var(--text-secondary); line-height:1.45;">
+            <input type="checkbox" id="useGeminiDocumentAI" style="margin-top:0.15rem; flex:0 0 auto;">
+            <span><strong style="color:var(--text-primary);">Use Gemini AI for this PDF/photo</strong> — improves reading of statement layouts. Only enable if you agree to send this file to Google for extraction. Your API key stays on the server; tax calculations remain in CapTax AI.</span>
+          </label>
 
           <!-- Format capabilities strip -->
           <div style="margin-top: 1.25rem; padding: 0.85rem 1rem; border-radius: var(--radius-md); background: var(--bg-card-inset); border: 1px solid var(--border-subtle); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem; font-size: 0.78rem;">
@@ -2839,10 +2921,10 @@
               <span class="hero-sub-pill">Excel (.xlsx &amp; .xls)</span>
               <span class="hero-sub-pill">PDF</span>
               <span class="hero-sub-pill">TXT</span>
-              <span class="hero-sub-pill" id="ocrFormatBadge">PNG/JPG (OCR Active)</span>
+              <span class="hero-sub-pill" id="ocrFormatBadge">Photo import available</span>
             </div>
             <div style="color: var(--text-muted);">
-              Limit: <strong>20 MB per file</strong> • Local privacy protected
+              Limit: <strong>20 MB per file</strong> • Files stay local unless you enable Gemini AI
             </div>
           </div>
 
@@ -3016,10 +3098,10 @@
         <div class="wizard-view" id="wizard-view-5" style="display: none;">
           <div class="card" style="background: var(--bg-card-inset); border: 1px solid var(--border-subtle); margin-bottom: 1.5rem; padding: 1.5rem;">
             <div style="font-size: 1.15rem; font-weight: 800; color: var(--text-primary); margin-bottom: 0.5rem;">
-              Ready to Ingest &amp; Run Tax Engine
+              Ready to prepare your tax summary
             </div>
             <div style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 1.25rem;">
-              Your statements will be consolidated into the unified trade schema, adjusted for corporate actions, matched via FIFO, and evaluated for Schedule CG and DTAA relief.
+              We’ll combine your statements, account for stock splits and bonuses, and prepare your capital gains and foreign tax summaries.
             </div>
 
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin-bottom: 1.25rem;">
@@ -3041,15 +3123,15 @@
 
             <button class="btn-run-pipeline" id="btnConfirmImportBatch" onclick="executeImportConfirmation()" style="padding: 0.75rem 1.5rem; font-size: 0.95rem;">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
-              <span>Confirm &amp; Run 7-Step Pipeline</span>
+              <span>Confirm &amp; Prepare Tax Summary</span>
             </button>
           </div>
 
-          <!-- Live Pipeline Execution Progress Box -->
+          <!-- Live Calculation Progress Box -->
           <div id="importPipelineProgressBox" style="display: none; background: var(--bg-card-inset); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); padding: 1.5rem; margin-bottom: 1.5rem;">
             <div style="display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1rem;">
               <div class="spinner" id="importSpinner" style="display: inline-block;"></div>
-              <div style="font-weight: 700; font-size: 0.95rem;" id="importProgressTitle">Executing Tax Pipeline...</div>
+              <div style="font-weight: 700; font-size: 0.95rem;" id="importProgressTitle">Preparing your tax summary...</div>
             </div>
             <div id="importStepLog" style="display: flex; flex-direction: column; gap: 0.5rem; font-size: 0.82rem;">
               <!-- Populated during execution -->
@@ -3062,7 +3144,7 @@
               ✓ Import Complete &amp; Capital Gains Updated!
             </div>
             <div style="font-size: 0.85rem; color: var(--text-primary); margin-bottom: 1.25rem;" id="importSuccessDetails">
-              Your uploaded trades have been successfully processed through the pipeline.
+              Your uploaded trades have been processed and your tax summary is ready.
             </div>
             <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
               <button class="btn-run-pipeline" onclick="switchTab('tax')">
@@ -3071,8 +3153,8 @@
               <button class="btn-secondary" onclick="switchTab('dashboard')" style="padding: 0.6rem 1.25rem; border-radius: var(--radius-pill); cursor: pointer;">
                 Open Portfolio Dashboard
               </button>
-              <button class="btn-secondary" onclick="resetToSampleData()" style="padding: 0.6rem 1.25rem; border-radius: var(--radius-pill); cursor: pointer;">
-                Reset to Sample Data
+              <button class="btn-secondary" onclick="loadSampleData()" style="padding: 0.6rem 1.25rem; border-radius: var(--radius-pill); cursor: pointer;">
+                Try Sample Portfolio
               </button>
             </div>
           </div>
@@ -3090,6 +3172,13 @@
          ====================================================================== -->
     <section class="page-section" id="page-tax">
       <div class="card">
+        <div class="print-only-header" id="printReportHeader">
+          <div>
+            <div class="print-only-title" id="printReportTitle">CapTax AI — Tax Report</div>
+            <div class="print-only-meta" id="printReportSubtitle">Capital Gains &amp; Foreign Tax Summary</div>
+          </div>
+          <div class="print-only-meta" id="printReportDate"></div>
+        </div>
         <!-- Sub navigation pills for Tax Page -->
         <div class="tax-subnav">
           <button class="tax-tab-btn active" id="subtab-btn-cg" onclick="switchTaxSubtab('cg')">Schedule CG (Capital Gains)</button>
@@ -3102,11 +3191,11 @@
           <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem;">
             <div>
               <div class="card-title">Schedule CG — Capital Gains Summary</div>
-              <div class="card-sub">FIFO-matched transfers of Indian listed securities (Budget 2024 Regime)</div>
+              <div class="card-sub">Capital gains from your Indian listed investments</div>
             </div>
             <div style="display: flex; gap: 0.6rem;">
               <button class="report-btn" onclick="exportTableToCSV('scheduleCGTable', 'Schedule_CG_CapTaxAI.csv')">Export CSV</button>
-              <button class="report-btn" onclick="window.print()">Print / PDF</button>
+              <button class="report-btn" onclick="printTaxReport()">Print / PDF</button>
             </div>
           </div>
 
@@ -3133,12 +3222,15 @@
 
         <!-- 2. Schedule FSI Tab Content -->
         <div id="subtab-content-fsi" style="display: none;">
-          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem;">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; gap: 0.75rem; flex-wrap: wrap;">
             <div>
               <div class="card-title">Schedule FSI — Foreign Source Income &amp; DTAA Relief</div>
-              <div class="card-sub">Double Taxation Avoidance Agreement (India - US Article 25) on foreign dividend income</div>
+              <div class="card-sub">Double Taxation Avoidance Agreement (India–US Article 25) — tax paid overseas on foreign dividends that may offset Indian tax on the same income</div>
             </div>
-            <button class="report-btn" onclick="exportDtaaCSV()">Export DTAA CSV</button>
+            <div style="display: flex; gap: 0.6rem;">
+              <button class="report-btn" onclick="exportDtaaCSV()">Export DTAA CSV</button>
+              <button class="report-btn" onclick="printTaxReport()">Print / PDF</button>
+            </div>
           </div>
 
           <div id="dtaaAccordionsContainer">
@@ -3163,12 +3255,16 @@
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
                   Download .txt
                 </button>
+                <button class="report-btn" onclick="printTaxReport()">Print / PDF</button>
               </div>
             </div>
-            <pre class="report-pre" id="disclosureReportText">Loading disclosure report from backend...</pre>
+            <pre class="report-pre" id="disclosureReportText">Loading your tax summary...</pre>
           </div>
         </div>
 
+        <div class="print-only-disclaimer">
+          Informational tax summary prepared from your recorded investment statements. Figures are not a substitute for filed Income Tax Return schedules — verify with a qualified tax advisor before filing.
+        </div>
       </div>
 
       <!-- Assumptions & Warnings Panel (Correctness Flags) -->
@@ -3192,10 +3288,10 @@
           <div class="flag-box caution">
             <div class="flag-title">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
-              STCG Loss Set-off (Sec 70/74)
+              Loss Set-Off &amp; Carry Forward (Section 70 / Section 74)
             </div>
-            <div class="flag-text">
-              FY2024-25 STCG loss of <strong>-₹46,41,568.20</strong> is eligible to be set off against taxable LTCG (₹1,31,60,608.96) under Section 70, reducing tax liability, or carried forward for 8 consecutive Assessment Years under Section 74.
+            <div class="flag-text" id="taxFlagLossText">
+              Under <strong>Section 70</strong> (offsetting losses against gains in the same year) and <strong>Section 74</strong> (carrying unused losses forward for up to 8 Assessment Years when filed on time), eligible short-term capital losses can reduce your taxable capital gains.
             </div>
           </div>
 
@@ -3206,7 +3302,7 @@
               Foreign Equity Classification Scope
             </div>
             <div class="flag-text">
-              Schedule CG strictly covers Indian listed equities. Foreign US equities (Interactive Brokers) are unlisted for Indian tax purposes (24-month holding period threshold for LTCG), and capital gains are computed separately under applicable slab rates.
+              <strong>Schedule CG</strong> covers Indian listed equities. Foreign US equities (Interactive Brokers) are treated as unlisted for Indian tax purposes (24-month holding period threshold for long-term gains) and are taxed under applicable slab rules.
             </div>
           </div>
 
@@ -3214,218 +3310,166 @@
           <div class="flag-box check">
             <div class="flag-title">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--positive)" stroke-width="2.2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
-              Form 67 &amp; Schedule TR Checklist
+              Foreign Tax Credit Filing (Form 67, Schedule TR &amp; Schedule FSI)
             </div>
-            <div class="flag-text">
-              To legally claim DTAA relief (₹2,06,847.15) on US dividends, <strong>Form 67</strong> must be e-filed on the IT portal prior to filing the return, accompanied by 1042-S TDS certificates and verified in Schedule TR and Schedule FSI.
+            <div class="flag-text" id="taxFlagForm67Text">
+              To claim credit for tax already withheld abroad on US dividends, submit <strong>Form 67</strong> (the foreign tax credit statement) on the e-filing portal before filing your return, keep your 1042-S TDS certificates, and report the relief in <strong>Schedule TR</strong> (tax relief summary) and <strong>Schedule FSI</strong> (foreign source income).
             </div>
           </div>
         </div>
 
         <div style="margin-top: 1.5rem; text-align: center; font-size: 0.76rem; color: var(--text-muted); font-style: italic;">
-          Academic prototype — not a substitute for filed ITR schedules. All figures derived directly from pipeline FIFO reconciliation.
-        </div>
-      </div>
-    </section>
-
-    <!-- ======================================================================
-         PAGE 5: ACTIVITY VIEW (Pipeline Stepper, History & Logs)
-         ====================================================================== -->
-    <section class="page-section" id="page-activity">
-      <!-- 7-Step Pipeline Stepper -->
-      <div class="stepper-card">
-        <div class="card-header-bar" style="margin-bottom: 0.25rem;">
-          <div>
-            <div class="card-title">Automated Data &amp; Tax Pipeline</div>
-            <div class="card-sub">7-stage end-to-end reconciliation, classification and disclosure synthesis</div>
-          </div>
-          <button class="btn-run-pipeline" id="activityRunPipelineBtn" onclick="triggerPipelineRun()">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
-            Execute Full Pipeline
-          </button>
-        </div>
-
-        <div class="stepper-list" id="pipelineStepperList">
-          <!-- Step 1 -->
-          <div class="stepper-step completed" id="step-0">
-            <div class="step-icon-bubble">1</div>
-            <div class="step-content">
-              <div class="step-name-row">
-                <span class="step-name">generate_datasets.py</span>
-                <span class="step-owner-tag">Anishka Jain (Backend)</span>
-              </div>
-              <div class="step-desc">Generates multi-broker synthetic transaction exports, corporate actions &amp; foreign dividend logs.</div>
-            </div>
-          </div>
-
-          <!-- Step 2 -->
-          <div class="stepper-step completed" id="step-1">
-            <div class="step-icon-bubble">2</div>
-            <div class="step-content">
-              <div class="step-name-row">
-                <span class="step-name">ingest.py</span>
-                <span class="step-owner-tag">Anishka Jain (Backend)</span>
-              </div>
-              <div class="step-desc">Ingests Zerodha, Groww, ICICI Direct &amp; IBKR exports into a single 15-column normalized schema.</div>
-            </div>
-          </div>
-
-          <!-- Step 3 -->
-          <div class="stepper-step completed" id="step-2">
-            <div class="step-icon-bubble">3</div>
-            <div class="step-content">
-              <div class="step-name-row">
-                <span class="step-name">corporate_actions_adjuster.py</span>
-                <span class="step-owner-tag">Anishka Jain (Backend)</span>
-              </div>
-              <div class="step-desc">Applies stock splits and bonus lot ratios retrospectively to purchase quantities and cost-basis.</div>
-            </div>
-          </div>
-
-          <!-- Step 4 -->
-          <div class="stepper-step completed" id="step-3">
-            <div class="step-icon-bubble">4</div>
-            <div class="step-content">
-              <div class="step-name-row">
-                <span class="step-name">fifo_matcher.py</span>
-                <span class="step-owner-tag">Anishka Jain (Backend)</span>
-              </div>
-              <div class="step-desc">Matches sells against chronological buys using First-In-First-Out logic and computes holding period days.</div>
-            </div>
-          </div>
-
-          <!-- Step 5 -->
-          <div class="stepper-step completed" id="step-4">
-            <div class="step-icon-bubble">5</div>
-            <div class="step-content">
-              <div class="step-name-row">
-                <span class="step-name">tax_classifier.py</span>
-                <span class="step-owner-tag">Shraddha Singh (AI/Lead)</span>
-              </div>
-              <div class="step-desc">Classifies realized gains into LTCG (>365d @ 12.5% with ₹1.25L exemption) and STCG (20%).</div>
-            </div>
-          </div>
-
-          <!-- Step 6 -->
-          <div class="stepper-step completed" id="step-5">
-            <div class="step-icon-bubble">6</div>
-            <div class="step-content">
-              <div class="step-name-row">
-                <span class="step-name">dtaa_relief.py</span>
-                <span class="step-owner-tag">Shraddha Singh (AI/Lead)</span>
-              </div>
-              <div class="step-desc">Computes US-India Article 25 DTAA foreign tax relief on foreign dividend payments.</div>
-            </div>
-          </div>
-
-          <!-- Step 7 -->
-          <div class="stepper-step completed" id="step-6">
-            <div class="step-icon-bubble">7</div>
-            <div class="step-content">
-              <div class="step-name-row">
-                <span class="step-name">disclosure_generator.py</span>
-                <span class="step-owner-tag">Shraddha Singh (AI/Lead)</span>
-              </div>
-              <div class="step-desc">Synthesizes ITR Schedules CG, FSI and FA into an audit-ready disclosure summary report.</div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Pipeline Execution History Card -->
-      <div class="card">
-        <div class="card-title" style="margin-bottom: 0.5rem;">Pipeline Execution History</div>
-        <div class="card-sub" style="margin-bottom: 1.25rem;">Audit log of recent automated runs and step completions:</div>
-
-        <div class="table-responsive">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Execution Time</th>
-                <th>Trigger Source</th>
-                <th>Steps Completed</th>
-                <th>Duration</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody id="pipelineHistoryTableBody">
-              <!-- Populated from localStorage audit log -->
-            </tbody>
-          </table>
+          Informational summary based on your recorded investments. Verify figures with a qualified tax advisor before filing.
         </div>
       </div>
     </section>
 
     <!-- FOOTER -->
     <footer class="app-footer">
-      <div>CapTax AI — Round 2 Prototype (Team 15: Shraddha Singh, Anishka Jain, Akash Singh Chauhan)</div>
-      <div>Backend API Port: <strong style="color: var(--accent);">:8001</strong> • Academic Use Only</div>
+      <div>CapTax AI — Portfolio &amp; Capital Gains Tax Companion</div>
+      <div>Informational tax summary • Verify with a qualified tax advisor before filing</div>
     </footer>
 
   </div>
 
   <!-- ======================================================================
-       SETTINGS DRAWER
+       SETTINGS & PROFILE DRAWER
        ====================================================================== -->
+  <!-- Camera Statement Capture Modal -->
+  <div class="camera-modal-overlay" id="cameraModal" role="dialog" aria-modal="true" aria-labelledby="cameraModalTitle">
+    <div class="camera-modal">
+      <div style="display:flex; align-items:center; justify-content:space-between;">
+        <div>
+          <h3 id="cameraModalTitle" style="font-size:1.1rem; font-weight:800; color:var(--text-primary); margin:0;">Take Photo of Statement</h3>
+          <div style="font-size:0.78rem; color:var(--text-muted); margin-top:0.2rem;">Position your statement clearly in frame and tap Capture Photo</div>
+        </div>
+        <button type="button" class="icon-btn" onclick="closeCameraModal()" aria-label="Close camera">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+
+      <div class="camera-status-msg" id="cameraStatusMsg" role="status"></div>
+
+      <div class="camera-preview-frame" id="cameraPreviewFrame">
+        <video id="cameraPreviewVideo" autoplay playsinline muted></video>
+      </div>
+      <canvas id="cameraCaptureCanvas" style="display:none;"></canvas>
+
+      <div style="display:flex; gap:0.65rem; flex-wrap:wrap; justify-content:flex-end;">
+        <button type="button" class="btn-secondary" onclick="closeCameraModal()" style="padding:0.55rem 1.1rem; border-radius:var(--radius-pill); cursor:pointer;">Cancel</button>
+        <button type="button" class="btn-secondary" id="cameraFallbackBtn" onclick="useCameraFileFallback()" style="padding:0.55rem 1.1rem; border-radius:var(--radius-pill); cursor:pointer;">Choose Photo / File Instead</button>
+        <button type="button" class="btn-run-pipeline" id="cameraCaptureBtn" onclick="captureCameraPhoto()">Capture Photo</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Insights tooltip (follows cursor, appended to body) -->
   <div class="ins-tooltip" id="insTooltipEl"></div>
 
   <div class="drawer-overlay" id="drawerOverlay" onclick="toggleSettingsDrawer(false)"></div>
-  <aside class="settings-drawer" id="settingsDrawer">
+  <aside class="settings-drawer" id="settingsDrawer" style="overflow-y: auto;">
     <div style="display: flex; align-items: center; justify-content: space-between;">
-      <h3 style="font-size: 1.2rem; font-weight: 800; color: var(--text-primary);">System Settings</h3>
+      <h3 style="font-size: 1.2rem; font-weight: 800; color: var(--text-primary);">Profile &amp; Settings</h3>
       <button class="icon-btn" onclick="toggleSettingsDrawer(false)" aria-label="Close Settings">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
       </button>
     </div>
 
-    <!-- Theme / Appearance Switcher -->
-    <div class="form-group">
-      <label class="form-label">Appearance (Theme)</label>
-      <div class="theme-switch-group">
-        <button class="theme-btn" id="themeBtnLight" onclick="setTheme('light')">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
-          Light
-        </button>
-        <button class="theme-btn" id="themeBtnDark" onclick="setTheme('dark')">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
-          Dark
-        </button>
-        <button class="theme-btn active" id="themeBtnSystem" onclick="setTheme('system')">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
-          System
-        </button>
+    <div style="display:flex; flex-direction:column; gap:0.75rem; border-bottom:1px solid var(--border-subtle); padding-bottom:1rem;">
+      <div style="font-size:0.75rem; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:var(--text-muted);">Customer Profile</div>
+      <div class="form-group" style="margin-bottom:0;">
+        <label class="form-label" for="profFullName">Full Name</label>
+        <input type="text" class="form-input" id="profFullName" placeholder="Your full name" />
       </div>
-      <span style="font-size: 0.72rem; color: var(--text-muted);">Adapts automatically to macOS/system mode or user choice</span>
-    </div>
-
-    <div class="form-group">
-      <label class="form-label">Backend API Base URL</label>
-      <input type="text" class="form-input" id="settingsApiBase" value="http://localhost:8001" />
-      <span style="font-size: 0.72rem; color: var(--text-muted);">Default: http://localhost:8001 (FastAPI backend)</span>
-    </div>
-
-    <div class="form-group">
-      <label class="form-label">Financial Year Filter</label>
-      <select class="form-input" id="settingsFyFilter" onchange="changeActiveFyFilter(this.value)">
-        <option value="ALL">All FYs (FY22-23 to FY24-25)</option>
-        <option value="FY2024-25">FY 2024-25 (Current AY)</option>
-        <option value="FY2023-24">FY 2023-24</option>
-        <option value="FY2022-23">FY 2022-23</option>
-      </select>
-    </div>
-
-    <div class="form-group">
-      <label class="form-label">Default Currency</label>
-      <div style="display: flex; gap: 0.5rem;">
-        <button class="report-btn" id="drawerCurrINR" onclick="setCurrency('INR')" style="flex: 1; justify-content: center;">Indian Rupee (₹)</button>
-        <button class="report-btn" id="drawerCurrUSD" onclick="setCurrency('USD')" style="flex: 1; justify-content: center;">US Dollar ($)</button>
+      <div class="form-group" style="margin-bottom:0;">
+        <label class="form-label" for="profEmail">Email Address</label>
+        <input type="email" class="form-input" id="profEmail" placeholder="you@example.com" />
+        <span id="profPendingEmailNote" style="font-size:0.72rem; color:var(--warning); display:none;"></span>
+      </div>
+      <div class="form-group" style="margin-bottom:0;">
+        <label class="form-label" for="profPhone">Phone</label>
+        <input type="tel" class="form-input" id="profPhone" placeholder="+91 98765 43210" />
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem;">
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label" for="profCity">City</label>
+          <input type="text" class="form-input" id="profCity" placeholder="City" />
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label" for="profState">State</label>
+          <input type="text" class="form-input" id="profState" placeholder="State" />
+        </div>
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem;">
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label" for="profCountry">Country</label>
+          <input type="text" class="form-input" id="profCountry" placeholder="India" />
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label" for="profTaxResidency">Tax Residency</label>
+          <select class="form-input" id="profTaxResidency">
+            <option value="Resident (India)">Resident (India)</option>
+            <option value="NRI">NRI</option>
+            <option value="RNOR">RNOR</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
       </div>
     </div>
 
-    <button class="btn-run-pipeline" style="justify-content: center; margin-top: auto;" onclick="saveSettingsAndRefresh()">
-      Save &amp; Test Connection
+    <!-- Preferences -->
+    <div style="display:flex; flex-direction:column; gap:0.75rem; border-bottom:1px solid var(--border-subtle); padding-bottom:1rem;">
+      <div style="font-size:0.75rem; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:var(--text-muted);">Preferences</div>
+
+      <div class="form-group" style="margin-bottom:0;">
+        <label class="form-label">Appearance (Theme)</label>
+        <div class="theme-switch-group">
+          <button class="theme-btn" id="themeBtnLight" onclick="setTheme('light')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
+            Light
+          </button>
+          <button class="theme-btn" id="themeBtnDark" onclick="setTheme('dark')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+            Dark
+          </button>
+          <button class="theme-btn active" id="themeBtnSystem" onclick="setTheme('system')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
+            System
+          </button>
+        </div>
+      </div>
+
+      <div class="form-group" style="margin-bottom:0;">
+        <label class="form-label" for="settingsFyFilter">Preferred Financial Year</label>
+        <select class="form-input" id="settingsFyFilter" onchange="changeActiveFyFilter(this.value)">
+          <option value="ALL">All Financial Years</option>
+          <option value="FY2024-25">FY 2024-25</option>
+          <option value="FY2023-24">FY 2023-24</option>
+          <option value="FY2022-23">FY 2022-23</option>
+        </select>
+      </div>
+
+      <div class="form-group" style="margin-bottom:0;">
+        <label class="form-label">Preferred Currency</label>
+        <div style="display: flex; gap: 0.5rem;">
+          <button class="report-btn" id="drawerCurrINR" onclick="setCurrency('INR')" style="flex: 1; justify-content: center;">Indian Rupee (₹)</button>
+          <button class="report-btn" id="drawerCurrUSD" onclick="setCurrency('USD')" style="flex: 1; justify-content: center;">US Dollar ($)</button>
+        </div>
+      </div>
+    </div>
+
+    <button class="btn-run-pipeline" id="btnSaveProfile" style="justify-content: center;" onclick="saveProfileAndPreferences()">
+      Save Profile &amp; Preferences
     </button>
+
+    <!-- Account & Data Actions -->
+    <div style="display:flex; flex-direction:column; gap:0.5rem; border-top:1px solid var(--border-subtle); padding-top:1rem;">
+      <div style="font-size:0.75rem; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:var(--text-muted);">Data &amp; Account</div>
+      <button class="report-btn" style="justify-content:center;" onclick="exportMyAccountData()">Download My Saved Data (ZIP)</button>
+      <button class="report-btn" style="justify-content:center; color:var(--warning); border-color:var(--warning);" onclick="clearMySavedData()">Delete Saved Statements &amp; Reports</button>
+      <button class="report-btn" style="justify-content:center;" onclick="handleLogout()">Sign Out</button>
+      <button class="report-btn" style="justify-content:center; color:var(--negative); border-color:var(--negative);" onclick="deleteMyAccountFlow()">Delete Account Permanently</button>
+    </div>
   </aside>
 
   <!-- ======================================================================
@@ -3476,7 +3520,6 @@
 
     // Initialize on window load
     window.addEventListener('DOMContentLoaded', async () => {
-      document.getElementById('settingsApiBase').value = STATE.apiBase;
       updateCurrencyButtons();
       updateThemeButtons();
 
@@ -3493,14 +3536,19 @@
         }
         if (authRes.ok) {
           const uData = await authRes.json();
-          const disp = document.getElementById('userDisplayId');
-          if (disp && uData.id) disp.textContent = uData.id;
+          if (uData.user) {
+            applyProfileToUI(uData.user);
+          } else {
+            const disp = document.getElementById('userDisplayId');
+            if (disp && uData.id) disp.textContent = uData.id;
+          }
         }
       } catch (err) {
-        console.warn('Auth check skipped (backend unreachable or offline):', err);
+        console.warn('Auth check skipped:', err);
       }
 
       checkBackendHealth();
+      loadCustomerProfile();
       loadAllBackendData();
       fetchImportStatus();
       fetchImportCapabilities();
@@ -3522,9 +3570,14 @@
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         toggleSettingsDrawer(false);
+        closeCameraModal();
         const dd = document.getElementById('userDropdown');
         if (dd) dd.classList.remove('active');
       }
+    });
+
+    window.addEventListener('beforeunload', () => {
+      stopCameraStream();
     });
 
     async function handleLogout() {
@@ -3679,15 +3732,14 @@
         }
         if (res && res.ok) {
           document.getElementById('offlineBanner').classList.remove('active');
-          if (showToasts) showToast('Connected to CapTax AI backend (:8001)', 'success');
+          if (showToasts) showToast('Connected to CapTax AI', 'success');
           return true;
         } else {
           throw new Error('Non-200 status');
         }
       } catch (err) {
         document.getElementById('offlineBanner').classList.add('active');
-        document.getElementById('offlineUrlDisplay').textContent = STATE.apiBase;
-        if (showToasts) showToast('Backend unreachable at ' + STATE.apiBase, 'error');
+        if (showToasts) showToast('Unable to reach the CapTax AI service.', 'error');
         return false;
       }
     }
@@ -3720,7 +3772,7 @@
         }
 
         renderAllComponents();
-        if (isManualRefresh) showToast('All data refreshed from backend', 'success');
+        if (isManualRefresh) showToast('Your data is up to date.', 'success');
       } catch (err) {
         console.error('Error fetching backend data:', err);
         showToast('Failed to fetch data: ' + err.message, 'error');
@@ -3741,7 +3793,6 @@
       renderScheduleCGTable();
       renderScheduleFSI();
       renderDisclosureReport();
-      renderPipelineHistory();
     }
 
     // 1. Hero Card
@@ -3754,7 +3805,7 @@
       
       document.getElementById('heroLtcgTaxDisplay').textContent = formatNumber(port.total_ltcg_tax_inr || 2803767.04);
       document.getElementById('heroStcgTaxDisplay').textContent = formatNumber(port.total_stcg_tax_inr || 8633680.73);
-      document.getElementById('heroDtaaReliefDisplay').textContent = formatNumber(port.total_dtaa_relief_inr || 206847.15);
+      document.getElementById('heroDtaaReliefDisplay').textContent = formatNumber(port.total_dtaa_relief_inr || 0);
       document.getElementById('heroInvestedDisplay').textContent = formatNumber(port.total_invested_inr || 30556191.10);
     }
 
@@ -3768,7 +3819,7 @@
       const svg = document.getElementById('lineChartSvg');
       const rows = STATE.taxSummary;
       if (!rows || rows.length === 0) {
-        svg.innerHTML = '<text x="160" y="90" fill="var(--text-muted)" text-anchor="middle" font-size="12">No data yet — run pipeline</text>';
+        svg.innerHTML = '<text x="160" y="90" fill="var(--text-muted)" text-anchor="middle" font-size="12">Import statements to view tax breakdown</text>';
         return;
       }
 
@@ -3892,7 +3943,7 @@
       const txs = STATE.recentTransactions;
 
       if (!txs || txs.length === 0) {
-        container.innerHTML = '<div style="color: var(--text-muted); font-size: 0.85rem; padding: 1rem;">No transactions yet — run the pipeline.</div>';
+        container.innerHTML = '<div style="color: var(--text-muted); font-size: 0.85rem; padding: 1rem;">No transactions yet — import your broker statements or load sample data.</div>';
         return;
       }
 
@@ -3995,19 +4046,92 @@
       const container = document.getElementById('dashboardBrokersList');
       const brokers = STATE.brokers;
       if (!brokers || brokers.length === 0) {
-        container.innerHTML = '<div style="color: var(--text-muted); font-size: 0.8rem;">Loading brokers...</div>';
-        return;
+        container.innerHTML = '<div style="color: var(--text-muted); font-size: 0.8rem;">No broker statements imported yet.</div>';
+      } else {
+        container.innerHTML = brokers.map(b => `
+          <div class="broker-mini-item">
+            <div class="broker-mini-name">
+              <span class="broker-status-dot"></span>
+              <span>${b.broker}</span>
+            </div>
+            <button class="broker-mini-action" onclick="switchTab('import')">${b.trades_count} trades</button>
+          </div>
+        `).join('');
       }
 
-      container.innerHTML = brokers.map(b => `
-        <div class="broker-mini-item">
-          <div class="broker-mini-name">
-            <span class="broker-status-dot"></span>
-            <span>${b.broker}</span>
+      const insightsEl = document.getElementById('dashboardInsightsList');
+      if (!insightsEl) return;
+
+      const summaryRows = STATE.taxSummary || [];
+      const portfolio = STATE.portfolio || {};
+      const cards = [];
+
+      // Check for eligible realized losses across financial years
+      const lossRows = summaryRows.filter(r => Number(r.stcg_gain_inr || 0) < 0 || Number(r.ltcg_gain_inr || 0) < 0);
+      if (lossRows.length > 0) {
+        const latest = lossRows[lossRows.length - 1];
+        const stcgLoss = Number(latest.stcg_gain_inr || 0) < 0 ? Math.abs(Number(latest.stcg_gain_inr)) : 0;
+        const ltcgLoss = Number(latest.ltcg_gain_inr || 0) < 0 ? Math.abs(Number(latest.ltcg_gain_inr)) : 0;
+        const lossAmt = stcgLoss || ltcgLoss;
+        const fyLabel = latest.financial_year || 'Current year';
+        cards.push(`
+          <div class="insight-card highlight">
+            <div class="insight-header">
+              <span>${fyLabel} Investment Loss Offset</span>
+              <span class="insight-badge">Tax Saving</span>
+            </div>
+            <div class="insight-text">
+              You have <strong>${formatNumber(lossAmt)}</strong> in realized investment losses. Eligible losses can reduce taxable gains in the same year, and any unused eligible losses may be carried forward to future tax years if your return is filed on time.
+            </div>
           </div>
-          <button class="broker-mini-action" onclick="triggerPipelineRun()">${b.trades_count} trades</button>
-        </div>
-      `).join('');
+        `);
+      }
+
+      // Check for foreign tax credit on overseas dividends
+      const reliefInr = Number(portfolio.total_dtaa_relief_inr || 0);
+      if (reliefInr > 0) {
+        cards.push(`
+          <div class="insight-card">
+            <div class="insight-header">
+              <span>Foreign Tax Credit Available</span>
+              <span class="insight-badge" style="background: var(--positive-subtle); color: var(--positive);">Credit Applied</span>
+            </div>
+            <div class="insight-text">
+              <strong>${formatNumber(reliefInr)}</strong> in tax paid overseas on foreign dividends may reduce your Indian tax on that income. Remember to submit your foreign tax credit filing before submitting your income tax return.
+            </div>
+          </div>
+        `);
+      }
+
+      if (cards.length === 0) {
+        if (summaryRows.length > 0 || (brokers && brokers.some(b => b.trades_count > 0))) {
+          cards.push(`
+            <div class="insight-card">
+              <div class="insight-header">
+                <span>Tax Summary Up to Date</span>
+                <span class="insight-badge" style="background: var(--positive-subtle); color: var(--positive);">Ready</span>
+              </div>
+              <div class="insight-text">
+                Your capital gains and tax summary are ready to review. Open <strong>Tax &amp; ITR</strong> to view or print your detailed schedules.
+              </div>
+            </div>
+          `);
+        } else {
+          cards.push(`
+            <div class="insight-card">
+              <div class="insight-header">
+                <span>Tax Summary Insights</span>
+                <span class="insight-badge">Overview</span>
+              </div>
+              <div class="insight-text">
+                Import your broker statements to see how eligible investment losses and overseas tax credits can reduce your tax bill.
+              </div>
+            </div>
+          `);
+        }
+      }
+
+      insightsEl.innerHTML = cards.join('');
     }
 
     // 6. Investments Page
@@ -4033,7 +4157,7 @@
       document.getElementById('invForeignDisplay').textContent = formatNumber(foreignInv);
 
       if (!holdings || holdings.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: var(--text-muted);">No holdings generated yet — run the pipeline.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: var(--text-muted);">No holdings yet — import your broker statements to get started.</td></tr>';
         return;
       }
 
@@ -4088,8 +4212,8 @@
             <div>Total Volume: <strong style="color: var(--text-primary);">${formatNumber(b.total_volume_inr)}</strong></div>
             <div>Last Sync: <strong style="color: var(--text-primary);">${b.last_trade_date}</strong></div>
           </div>
-          <button class="btn-run-pipeline" style="width: 100%; justify-content: center;" onclick="triggerPipelineRun()">
-            Sync Statement
+          <button class="btn-run-pipeline" style="width: 100%; justify-content: center;" onclick="switchTab('import')">
+            Import Statement
           </button>
         </div>
       `).join('');
@@ -4100,7 +4224,7 @@
       const tbody = document.getElementById('scheduleCGTableBody');
       const rows = STATE.taxSummary;
       if (!rows || rows.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: var(--text-muted);">No Schedule CG data found — execute pipeline.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: var(--text-muted);">No Schedule CG data yet — import your broker statements first.</td></tr>';
         return;
       }
 
@@ -4259,7 +4383,7 @@
     // 10. Disclosure Report (ALL 3 FYs)
     function renderDisclosureReport() {
       const pre = document.getElementById('disclosureReportText');
-      pre.textContent = STATE.disclosureReport || 'Run the pipeline to generate the full ITR disclosure report.';
+      pre.textContent = STATE.disclosureReport || 'Import your broker statements to generate your ITR disclosure summary.';
     }
 
     function copyDisclosureReport() {
@@ -4286,93 +4410,167 @@
       showToast('Downloaded disclosure summary report', 'success');
     }
 
-    // 11. Pipeline Stepper & History
-    function renderPipelineHistory() {
-      const tbody = document.getElementById('pipelineHistoryTableBody');
-      const hist = JSON.parse(localStorage.getItem('captax_pipe_hist') || '[]');
-      
-      if (hist.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--text-muted);">No previous run logs saved yet. Click "Execute Full Pipeline" above.</td></tr>';
-        return;
-      }
-
-      tbody.innerHTML = hist.slice(0, 8).map(h => `
-        <tr>
-          <td>${h.timestamp}</td>
-          <td>${h.trigger}</td>
-          <td>${h.stepsCount} steps</td>
-          <td>${h.duration}</td>
-          <td><span class="hero-tag" style="background: var(--positive-subtle); color: var(--positive);">${h.status}</span></td>
-        </tr>
-      `).join('');
-    }
-
     // =========================================================================
-    // PIPELINE EXECUTION ENGINE
+    // TAX RECALCULATION & CUSTOMER PROFILE / DATA ACTIONS
     // =========================================================================
-    async function triggerPipelineRun() {
+    async function recalculateTaxes() {
       if (STATE.pipelineRunning) return;
       STATE.pipelineRunning = true;
-      
-      const headerBtn = document.getElementById('headerRunPipelineBtn');
-      const activityBtn = document.getElementById('activityRunPipelineBtn');
-      headerBtn.disabled = true;
-      activityBtn.disabled = true;
-      headerBtn.innerHTML = '<span>Running Pipeline...</span>';
+      const btns = [
+        document.getElementById('recalcBtnInvestments'),
+        document.getElementById('recalcBtnBrokers'),
+      ].filter(Boolean);
+      btns.forEach(b => { b.disabled = true; });
+      showToast('Preparing your updated tax summary...', 'info');
 
-      showToast('Executing 7-step pipeline...', 'info');
+      try {
+        const res = await apiFetch('/api/tax/calculate', { method: 'POST' });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.detail || 'Could not calculate tax summary.');
+        }
+        showToast('Your tax summary and portfolio calculations are up to date.', 'success');
+        await loadAllBackendData();
+        if (typeof insInit === 'function') await insInit();
+      } catch (err) {
+        showToast(err.message || 'Unable to recalculate right now.', 'error');
+      } finally {
+        STATE.pipelineRunning = false;
+        btns.forEach(b => { b.disabled = false; });
+      }
+    }
 
-      // Animate stepper steps to running
-      for (let i = 0; i < 7; i++) {
-        const stepEl = document.getElementById(`step-${i}`);
-        if (stepEl) {
-          stepEl.classList.remove('completed');
-          stepEl.classList.add('running');
+    function applyProfileToUI(user) {
+      if (!user) return;
+      STATE.profile = user;
+      const disp = document.getElementById('userDisplayId');
+      if (disp) disp.textContent = user.full_name ? `${user.full_name} (${user.email})` : user.email;
+
+      const chip = document.getElementById('avatarChip');
+      if (chip) {
+        const src = (user.full_name || user.email || 'CT').trim();
+        const parts = src.split(/\s+/);
+        chip.textContent = parts.length >= 2
+          ? (parts[0][0] + parts[1][0]).toUpperCase()
+          : src.slice(0, 2).toUpperCase();
+      }
+
+      const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
+      setVal('profFullName', user.full_name);
+      setVal('profEmail', user.email);
+      setVal('profPhone', user.phone);
+      setVal('profCity', user.city);
+      setVal('profState', user.state);
+      setVal('profCountry', user.country || 'India');
+      setVal('profTaxResidency', user.tax_residency || 'Resident (India)');
+      setVal('settingsFyFilter', user.preferred_fy || 'ALL');
+
+      const pendingEl = document.getElementById('profPendingEmailNote');
+      if (pendingEl) {
+        if (user.pending_email) {
+          pendingEl.style.display = 'block';
+          pendingEl.textContent = `Pending verification for ${user.pending_email}`;
+        } else {
+          pendingEl.style.display = 'none';
         }
       }
 
-      const startTime = performance.now();
-
-      try {
-        const res = await apiFetch('/pipeline/run', { method: 'POST' });
-        if (!res.ok) throw new Error(await res.text());
-        const data = await res.json();
-        
-        const durationSec = ((performance.now() - startTime) / 1000).toFixed(2);
-        
-        // Mark all steps completed
-        for (let i = 0; i < 7; i++) {
-          const stepEl = document.getElementById(`step-${i}`);
-          if (stepEl) {
-            stepEl.classList.remove('running');
-            stepEl.classList.add('completed');
-          }
+      if (user.preferred_currency && (user.preferred_currency === 'INR' || user.preferred_currency === 'USD')) {
+        if (STATE.currency !== user.preferred_currency) {
+          STATE.currency = user.preferred_currency;
+          localStorage.setItem('captax_curr', STATE.currency);
+          updateCurrencyButtons();
         }
+      }
+      if (user.preferred_fy) {
+        STATE.activeFy = user.preferred_fy;
+      }
+      if (user.theme && ['light', 'dark', 'system'].includes(user.theme) && STATE.theme !== user.theme) {
+        setTheme(user.theme, false);
+      }
+    }
 
-        // Save run to history audit log
-        const hist = JSON.parse(localStorage.getItem('captax_pipe_hist') || '[]');
-        hist.unshift({
-          timestamp: new Date().toLocaleString('en-IN'),
-          trigger: 'Interactive UI',
-          stepsCount: data.steps ? data.steps.length : 7,
-          duration: `${durationSec}s`,
-          status: 'COMPLETED'
+    async function loadCustomerProfile() {
+      try {
+        const res = await apiFetch('/api/profile');
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.profile) applyProfileToUI(data.profile);
+      } catch { /* ignore */ }
+    }
+
+    async function saveProfileAndPreferences() {
+      const btn = document.getElementById('btnSaveProfile');
+      if (btn) btn.disabled = true;
+      try {
+        const payload = {
+          full_name: document.getElementById('profFullName')?.value.trim() || '',
+          email: document.getElementById('profEmail')?.value.trim() || '',
+          phone: document.getElementById('profPhone')?.value.trim() || '',
+          city: document.getElementById('profCity')?.value.trim() || '',
+          state: document.getElementById('profState')?.value.trim() || '',
+          country: document.getElementById('profCountry')?.value.trim() || 'India',
+          tax_residency: document.getElementById('profTaxResidency')?.value || 'Resident (India)',
+          preferred_fy: document.getElementById('settingsFyFilter')?.value || 'ALL',
+          preferred_currency: STATE.currency || 'INR',
+          theme: STATE.theme || 'system',
+        };
+        const res = await apiFetch('/api/profile', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
         });
-        localStorage.setItem('captax_pipe_hist', JSON.stringify(hist));
-
-        showToast(`Pipeline completed in ${durationSec}s: 7 steps verified!`, 'success');
-        await loadAllBackendData();
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || 'Could not save profile.');
+        if (data.profile) applyProfileToUI(data.profile);
+        showToast(data.message || 'Profile and preferences saved.', 'success');
       } catch (err) {
-        console.error('Pipeline failed:', err);
-        showToast('Pipeline execution failed: ' + err.message, 'error');
+        showToast(err.message || 'Failed to save profile.', 'error');
       } finally {
-        STATE.pipelineRunning = false;
-        headerBtn.disabled = false;
-        activityBtn.disabled = false;
-        headerBtn.innerHTML = `
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
-          <span>Run Pipeline</span>
-        `;
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    function exportMyAccountData() {
+      window.location.href = getApiUrl('/api/account/export');
+      showToast('Downloading your saved data archive...', 'info');
+    }
+
+    async function clearMySavedData() {
+      if (!confirm('Delete all your saved broker statements, holdings, and generated tax reports? Your account profile will be kept.')) return;
+      try {
+        const res = await apiFetch('/api/data', { method: 'DELETE' });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || 'Could not delete saved data.');
+        showToast(data.message || 'Saved data deleted.', 'success');
+        STATE.importBatch = null;
+        await fetchImportStatus();
+        await loadAllBackendData();
+        if (typeof insInit === 'function') await insInit();
+      } catch (err) {
+        showToast(err.message || 'Failed to delete saved data.', 'error');
+      }
+    }
+
+    async function deleteMyAccountFlow() {
+      const typed = prompt('This permanently deletes your CapTax AI account and all saved data. Type DELETE to confirm:');
+      if (!typed || typed.trim().toUpperCase() !== 'DELETE') return;
+      let pwd = '';
+      if (STATE.profile && STATE.profile.has_password) {
+        pwd = prompt('Enter your account password to confirm deletion:') || '';
+        if (!pwd) return;
+      }
+      try {
+        const res = await apiFetch('/api/account', {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ confirm: 'DELETE', password: pwd }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || 'Could not delete account.');
+        window.location.replace('/');
+      } catch (err) {
+        showToast(err.message || 'Account deletion failed.', 'error');
       }
     }
 
@@ -4407,25 +4605,36 @@
         const btnReset = document.getElementById('btnResetSample');
 
         if (badge) {
-          if (statusData.sample_mode) {
-            badge.textContent = 'Sample Data';
+          if (statusData.active_dataset === 'imported') {
+            badge.textContent = 'Your Imported Statements';
+            badge.style.background = 'var(--positive-subtle)';
+            badge.style.color = 'var(--positive)';
+            badge.style.borderColor = 'var(--positive)';
+          } else if (statusData.active_dataset === 'sample') {
+            badge.textContent = 'Sample Portfolio';
             badge.style.background = 'var(--warning-subtle)';
             badge.style.color = 'var(--warning)';
             badge.style.borderColor = 'var(--warning)';
           } else {
-            badge.textContent = 'Imported Statements Active';
-            badge.style.background = 'var(--positive-subtle)';
-            badge.style.color = 'var(--positive)';
-            badge.style.borderColor = 'var(--positive)';
+            badge.textContent = 'No Statements Yet';
+            badge.style.background = 'var(--bg-card-inset)';
+            badge.style.color = 'var(--text-muted)';
+            badge.style.borderColor = 'var(--border-subtle)';
           }
         }
 
         if (desc) {
-          desc.textContent = statusData.description;
+          if (statusData.active_dataset === 'imported' && statusData.active_batch) {
+            desc.textContent = `Active imported statements (${statusData.active_batch.row_count || 0} trades) saved to your account.`;
+          } else if (statusData.active_dataset === 'sample') {
+            desc.textContent = 'Exploring with sample portfolio data. Upload your own statements anytime to compute your personal taxes.';
+          } else {
+            desc.textContent = 'Upload your broker statements to compute holdings, capital gains, and ITR schedules, or try the sample portfolio.';
+          }
         }
 
         if (btnReset) {
-          btnReset.style.display = statusData.sample_mode ? 'none' : 'inline-block';
+          btnReset.style.display = statusData.active_dataset === 'sample' ? 'none' : 'inline-block';
         }
       } catch (err) {
         console.warn('Could not fetch import status:', err);
@@ -4442,12 +4651,12 @@
         const ocrBadge = document.getElementById('ocrFormatBadge');
         if (ocrBadge) {
           if (caps.ocr_available) {
-            ocrBadge.textContent = 'PNG/JPG (OCR Active)';
+            ocrBadge.textContent = 'Photo import available';
             ocrBadge.style.color = 'var(--profit)';
           } else {
-            ocrBadge.textContent = 'PNG/JPG (OCR Offline)';
+            ocrBadge.textContent = 'Photo import unavailable';
             ocrBadge.style.color = 'var(--text-muted)';
-            ocrBadge.title = 'Tesseract OCR engine unavailable on host';
+            ocrBadge.title = 'Reading information from statement photos is unavailable right now.';
           }
         }
       } catch (err) {
@@ -4492,6 +4701,127 @@
     function triggerFilePicker(id) {
       const picker = document.getElementById(id);
       if (picker) picker.click();
+    }
+
+    let _cameraStream = null;
+
+    function stopCameraStream() {
+      if (_cameraStream) {
+        try {
+          _cameraStream.getTracks().forEach(t => t.stop());
+        } catch { /* ignore */ }
+        _cameraStream = null;
+      }
+      const video = document.getElementById('cameraPreviewVideo');
+      if (video) video.srcObject = null;
+    }
+
+    function closeCameraModal() {
+      stopCameraStream();
+      const modal = document.getElementById('cameraModal');
+      if (modal) modal.classList.remove('open');
+      const opener = document.getElementById('btnTakeCameraPhoto');
+      if (opener) opener.focus();
+    }
+
+    function useCameraFileFallback() {
+      closeCameraModal();
+      triggerFilePicker('filePickerCamera');
+    }
+
+    function _showCameraMessage(msg, isError = false) {
+      const el = document.getElementById('cameraStatusMsg');
+      if (!el) return;
+      el.textContent = msg;
+      el.className = isError ? 'camera-status-msg error' : 'camera-status-msg';
+      el.style.display = 'block';
+    }
+
+    async function openCameraCapture() {
+      const modal = document.getElementById('cameraModal');
+      const video = document.getElementById('cameraPreviewVideo');
+      const frame = document.getElementById('cameraPreviewFrame');
+      const captureBtn = document.getElementById('cameraCaptureBtn');
+      const statusEl = document.getElementById('cameraStatusMsg');
+
+      if (statusEl) statusEl.style.display = 'none';
+      if (frame) frame.style.display = 'flex';
+      if (captureBtn) {
+        captureBtn.disabled = true;
+        captureBtn.style.display = 'inline-flex';
+      }
+      if (modal) modal.classList.add('open');
+
+      if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+        if (frame) frame.style.display = 'none';
+        if (captureBtn) captureBtn.style.display = 'none';
+        _showCameraMessage('Live camera access is unavailable in this browser or requires a secure HTTPS/localhost connection. Choose a photo from your device instead.', true);
+        return;
+      }
+
+      try {
+        stopCameraStream();
+        _cameraStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' } },
+          audio: false,
+        });
+        if (!video) throw new Error('Camera preview is unavailable');
+        video.muted = true;
+        video.playsInline = true;
+        video.srcObject = _cameraStream;
+        if (video.readyState < HTMLMediaElement.HAVE_METADATA) {
+          await new Promise((resolve, reject) => {
+            const timer = setTimeout(() => reject(new Error('Camera preview timed out')), 8000);
+            video.addEventListener('loadedmetadata', () => { clearTimeout(timer); resolve(); }, { once: true });
+            video.addEventListener('error', () => { clearTimeout(timer); reject(new Error('Could not load camera preview')); }, { once: true });
+          });
+        }
+        await video.play();
+        if (!video.videoWidth || !video.videoHeight) throw new Error('Camera returned an empty frame');
+        if (captureBtn) captureBtn.disabled = false;
+      } catch (err) {
+        stopCameraStream();
+        if (frame) frame.style.display = 'none';
+        if (captureBtn) captureBtn.style.display = 'none';
+        let msg = (err && err.message === 'Camera preview timed out')
+          ? 'The camera opened but did not provide a picture. Reopen the camera or choose a photo from your device below.'
+          : 'Unable to access your camera. You can still choose a photo from your device below.';
+        if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')) {
+          msg = 'Camera permission was denied. Allow camera access in your browser settings or choose a photo from your device below.';
+        } else if (err && (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError')) {
+          msg = 'No camera was found on this device. Choose a photo from your device instead.';
+        } else if (err && (err.name === 'NotReadableError' || err.name === 'TrackStartError')) {
+          msg = 'Your camera is currently in use by another application. Close the other app or choose a photo from your device below.';
+        }
+        _showCameraMessage(msg, true);
+      }
+    }
+
+    function captureCameraPhoto() {
+      const video = document.getElementById('cameraPreviewVideo');
+      const canvas = document.getElementById('cameraCaptureCanvas');
+      if (!video || !canvas || !_cameraStream || !video.videoWidth || !video.videoHeight) {
+        _showCameraMessage('Camera is still starting. Wait for the live picture, then try Capture Photo again.', true);
+        return;
+      }
+
+      const w = video.videoWidth;
+      const h = video.videoHeight;
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(video, 0, 0, w, h);
+
+      canvas.toBlob(blob => {
+        if (!blob) {
+          _showCameraMessage('Could not capture photo. Please try again or choose a photo file.', true);
+          return;
+        }
+        const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+        const photoFile = new File([blob], `statement_photo_${stamp}.jpg`, { type: 'image/jpeg' });
+        closeCameraModal();
+        uploadFiles([photoFile]);
+      }, 'image/jpeg', 0.92);
     }
 
     function handleFileInputChange(event) {
@@ -4600,7 +4930,8 @@
             method: 'POST',
             headers: {
               'Content-Type': file.type || 'application/octet-stream',
-              'X-Filename': file.name
+              'X-Filename': file.name,
+              'X-AI-Document-Assistance': document.getElementById('useGeminiDocumentAI')?.checked ? 'true' : 'false'
             },
             body: file
           });
@@ -5235,44 +5566,30 @@
       const successDetails = document.getElementById('importSuccessDetails');
 
       progressBox.style.display = 'block';
-      stepLog.innerHTML = '<div>1. Confirming batch and writing canonical dataset...</div>';
+      stepLog.innerHTML = '<div>1. Saving your imported statements...</div>';
 
       try {
         const confRes = await apiFetch(`/api/import/batches/${STATE.importBatch.id}/confirm`, { method: 'POST' });
         if (!confRes.ok) throw new Error(await confRes.text());
         const confData = await confRes.json();
 
-        stepLog.innerHTML += `<div style="color:var(--profit);">✓ Confirmed ${confData.row_count} trades into normalized_trades.csv with provenance</div>`;
-        stepLog.innerHTML += '<div>2. Executing 7-stage capital gains &amp; tax pipeline...</div>';
-
-        const pipeRes = await apiFetch('/pipeline/run', { method: 'POST' });
-        if (!pipeRes.ok) throw new Error(await pipeRes.text());
-        const pipeData = await pipeRes.json();
-
-        if (pipeData.steps) {
-          pipeData.steps.forEach(st => {
-            stepLog.innerHTML += `
-              <div style="display:flex; justify-content:space-between; color: ${st.status === 'completed' ? 'var(--profit)' : 'var(--text-muted)'};">
-                <span>• ${st.step}</span>
-                <span>${st.status.toUpperCase()}</span>
-              </div>
-            `;
-          });
-        }
+        stepLog.innerHTML += `<div style="color:var(--profit);">✓ Saved ${confData.row_count} trades to your account workspace</div>`;
+        stepLog.innerHTML += '<div style="color:var(--profit);">✓ Your portfolio and tax summary are ready</div>';
 
         document.getElementById('importSpinner').style.display = 'none';
-        progressTitle.textContent = 'Pipeline Completed Successfully!';
+        progressTitle.textContent = 'Your Tax Summary Is Ready!';
 
         successBox.style.display = 'block';
         successDetails.innerHTML = `
           Successfully imported <strong>${confData.row_count} trades</strong> from <strong>${STATE.importBatch.files.length} file(s)</strong>.
-          Corporate actions, FIFO lot-matching, and FY tax liability have been computed with full audit provenance.
+          Your portfolio holdings, realized gains, and ITR schedules are now updated and saved to your account.
         `;
 
-        showToast('Import successful & pipeline computed!', 'success');
+        showToast('Statements imported & tax summary ready!', 'success');
 
         await fetchImportStatus();
         await loadAllBackendData();
+        if (typeof insInit === 'function') await insInit();
       } catch (err) {
         document.getElementById('importSpinner').style.display = 'none';
         progressTitle.textContent = 'Import Failed';
@@ -5282,16 +5599,14 @@
       }
     }
 
-    async function resetToSampleData() {
-      if (!confirm('Reset CapTax AI to use synthetic sample data (540 demo trades)? Any imported statements will be cleared.')) return;
+    async function loadSampleData() {
+      if (!confirm('Load sample portfolio data into your workspace? Any currently active imported statements will be archived.')) return;
       try {
-        showToast('Resetting to sample datasets...', 'info');
-        const res = await apiFetch('/api/import/reset-sample', { method: 'POST' });
+        showToast('Preparing sample portfolio...', 'info');
+        const res = await apiFetch('/api/import/load-sample', { method: 'POST' });
         if (!res.ok) throw new Error(await res.text());
 
-        await apiFetch('/pipeline/run', { method: 'POST' });
-
-        showToast('Reset to sample dataset completed', 'success');
+        showToast('Sample portfolio loaded!', 'success');
         STATE.importBatch = null;
         STATE.uploadingFiles = [];
         STATE.importRejectedFiles = [];
@@ -5301,8 +5616,9 @@
         renderStagedFiles();
         await fetchImportStatus();
         await loadAllBackendData();
+        if (typeof insInit === 'function') await insInit();
       } catch (err) {
-        showToast('Failed to reset to sample data: ' + err.message, 'error');
+        showToast('Failed to load sample portfolio: ' + err.message, 'error');
       }
     }
 
@@ -5331,20 +5647,22 @@
     // NAVIGATION & DRAWER CONTROLS
     // =========================================================================
     function switchTab(tabId) {
-      STATE.activeTab = tabId;
-      
+      const allowed = ['dashboard', 'investments', 'brokers', 'import', 'tax', 'insights'];
+      const targetTab = allowed.includes(tabId) ? tabId : 'dashboard';
+      STATE.activeTab = targetTab;
+
       // Update nav pills
       document.querySelectorAll('.nav-pill').forEach(btn => btn.classList.remove('active'));
-      const activeBtn = document.getElementById(`tab-${tabId}`);
+      const activeBtn = document.getElementById(`tab-${targetTab}`);
       if (activeBtn) activeBtn.classList.add('active');
 
       // Update page visibility
       document.querySelectorAll('.page-section').forEach(sec => sec.classList.remove('active'));
-      const activeSection = document.getElementById(`page-${tabId}`);
+      const activeSection = document.getElementById(`page-${targetTab}`);
       if (activeSection) activeSection.classList.add('active');
 
       // Trigger insights render on first visit
-      if (tabId === 'insights') insRender();
+      if (targetTab === 'insights') insRender();
 
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -5367,7 +5685,7 @@
       overlay.classList.toggle('open', willOpen);
       if (willOpen) {
         setTimeout(() => {
-          document.getElementById('settingsApiBase')?.focus();
+          document.getElementById('profFullName')?.focus();
         }, 50);
       } else {
         const toggleBtn = document.getElementById('btnSettingsToggle');
@@ -5375,23 +5693,37 @@
       }
     }
 
-    function saveSettingsAndRefresh() {
-      const newBase = document.getElementById('settingsApiBase').value.trim();
-      if (newBase) {
-        STATE.apiBase = newBase;
-        localStorage.setItem('captax_api_base', newBase);
-      } else {
-        localStorage.removeItem('captax_api_base');
-        STATE.apiBase = resolveDefaultApiBase();
-        document.getElementById('settingsApiBase').value = STATE.apiBase;
-      }
+    function printTaxReport() {
+      // Ensure no drawer or dropdown leaks into print output
       toggleSettingsDrawer(false);
-      checkBackendHealth(true);
-      loadAllBackendData(true);
+      const dd = document.getElementById('userDropdown');
+      if (dd) dd.classList.remove('active');
+
+      const titles = {
+        cg: ['CapTax AI — Schedule CG (Capital Gains)', 'Capital gains summary from Indian listed investments'],
+        fsi: ['CapTax AI — Schedule FSI (Foreign Source Income & DTAA Relief)', 'Foreign dividend income and tax credit summary'],
+        report: ['CapTax AI — ITR Disclosure Summary', 'Consolidated capital gains and foreign asset summary'],
+      };
+      const [title, sub] = titles[STATE.activeTaxSubtab] || titles.cg;
+      const printClass = `print-tax-${STATE.activeTaxSubtab || 'cg'}`;
+      document.body.classList.remove('print-tax-cg', 'print-tax-fsi', 'print-tax-report');
+      document.body.classList.add(printClass);
+      const tEl = document.getElementById('printReportTitle');
+      const sEl = document.getElementById('printReportSubtitle');
+      const dEl = document.getElementById('printReportDate');
+      if (tEl) tEl.textContent = title;
+      if (sEl) sEl.textContent = sub;
+      if (dEl) dEl.textContent = `Prepared: ${new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}`;
+
+      const clearPrintState = () => document.body.classList.remove(printClass);
+      window.addEventListener('afterprint', clearPrintState, { once: true });
+      window.print();
+      // Some embedded browsers do not fire afterprint consistently.
+      setTimeout(clearPrintState, 1500);
     }
 
     function showNotificationAlerts() {
-      showToast('Alert: File Form 67 for DTAA foreign credit relief before ITR due date.', 'info');
+      showToast('Reminder: Submit your foreign tax credit filing before your ITR due date if you earned overseas dividends.', 'info');
     }
 
     // =========================================================================

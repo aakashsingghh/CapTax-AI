@@ -1,15 +1,15 @@
 <!DOCTYPE html>
 <!--
   CapTax AI — Public Landing Page
-  Academic prototype — not a substitute for filed ITR schedules.
+  Capital gains and tax summaries for your investment accounts.
 -->
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0c0c0e" id="metaThemeColor" />
-  <title>CapTax AI — Multi-Broker Capital Gains & DTAA Tax Disclosure</title>
-  <meta name="description" content="CapTax AI consolidates broker statements from Zerodha, Groww, ICICI Direct and Interactive Brokers, runs FIFO capital-gains matching, computes DTAA relief, and generates Schedule CG, Schedule FSI and your disclosure report — automatically." />
+  <title>CapTax AI — Portfolio and Tax Summaries</title>
+  <meta name="description" content="Bring investment statements together, understand your capital gains and foreign tax credits, and prepare clear tax summaries with CapTax AI." />
   <meta property="og:title" content="CapTax AI — Every Dollar. Every Rupee. Every Disclosure." />
   <meta property="og:description" content="Automated multi-broker capital gains and DTAA tax disclosure for NRIs and Indian residents." />
   <meta property="og:type" content="website" />
@@ -242,12 +242,9 @@
     .pain-text span { font-size: 0.875rem; color: var(--text-secondary); }
 
     .solution-visual { background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: var(--radius-xl); padding: 1.5rem; }
-    .mini-pipeline { display: flex; flex-direction: column; gap: 0.5rem; }
-    .pipeline-step { display: flex; align-items: center; gap: 0.85rem; padding: 0.75rem; border-radius: var(--radius-md); background: var(--bg-card-inset); }
-    .ps-num { width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 0.75rem; font-weight: 700; display: grid; place-items: center; flex-shrink: 0; }
-    .ps-text { font-size: 0.85rem; color: var(--text-primary); font-weight: 500; }
-    .ps-status { margin-left: auto; font-size: 0.72rem; color: var(--profit); font-weight: 600; }
-    .pipeline-connector { width: 2px; height: 16px; background: var(--border-subtle); margin-left: 13px; }
+    .solution-points { display: grid; gap: 0.75rem; }
+    .solution-point { display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.9rem; border-radius: var(--radius-md); background: var(--bg-card-inset); color: var(--text-primary); font-size: 0.9rem; }
+    .solution-check { color: var(--profit); font-weight: 800; }
 
     /* How it works */
     .steps-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.5rem; margin-top: 3rem; }
@@ -402,13 +399,13 @@
     <div class="hero-content">
       <div class="hero-eyebrow">
         <svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor"><circle cx="5" cy="5" r="5"/></svg>
-        MULTI-BROKER • DTAA-AWARE • ACADEMIC PROTOTYPE
+        MULTI-BROKER • PORTFOLIO &amp; TAX
       </div>
       <h1 class="hero-title" id="hero-title">
         Every dollar.<br>Every rupee.<br><em>Every disclosure.</em>
       </h1>
       <p class="hero-sub">
-        CapTax AI consolidates broker statements, runs FIFO capital-gains matching, computes DTAA relief under the US–India treaty, and generates Schedule CG, Schedule FSI, and your disclosure report — automatically.
+        Bring statements from multiple brokers together, understand your investment gains and foreign tax credits, and prepare clear tax summaries and reports.
       </p>
       <div class="hero-ctas">
         <a href="/login" class="btn-primary btn-lg">Get started</a>
@@ -424,8 +421,8 @@
           <div class="stat-label">Brokers supported</div>
         </div>
         <div class="stat">
-          <div class="stat-value" id="heroSteps">7</div>
-          <div class="stat-label">Pipeline steps, automated</div>
+          <div class="stat-value" id="heroSteps">Tax</div>
+          <div class="stat-label">Portfolio &amp; tax insights</div>
         </div>
       </div>
     </div>
@@ -460,7 +457,7 @@
     </div>
     <div class="broker-chip" role="listitem">
       <div class="broker-icon">+</div>
-      <span>Custom CSV / Excel / PDF / OCR</span>
+      <span>Other files and statement photos</span>
     </div>
   </div>
 </div>
@@ -471,7 +468,7 @@
     <div>
       <p class="section-label">The challenge</p>
       <h2 class="section-title" id="problem-title">Tax compliance shouldn't require a PhD in spreadsheets</h2>
-      <p class="section-sub">NRIs and Indian residents with foreign equity holdings face a maze of rules — multiple brokers, FIFO matching, STCG vs LTCG, currency conversion, DTAA relief calculations, and Schedule FSI / TR / Form 67 filing requirements. One mistake can mean penalties.</p>
+      <p class="section-sub">When you invest across Indian and international brokers, it can be difficult to combine statements, track gains, account for overseas dividends, and prepare the right tax schedules.</p>
       <div class="pain-list">
         <div class="pain-item">
           <div class="pain-icon" aria-hidden="true">📊</div>
@@ -479,31 +476,20 @@
         </div>
         <div class="pain-item">
           <div class="pain-icon" aria-hidden="true">🔄</div>
-          <div class="pain-text"><strong>FIFO is complex with corporate actions</strong><span>Stock splits, bonuses and mergers affect the cost basis — spreadsheets break silently.</span></div>
+          <div class="pain-text"><strong>Investment history is hard to track</strong><span>Different purchase dates, stock splits, and bonus shares can make your gains difficult to calculate.</span></div>
         </div>
         <div class="pain-item">
           <div class="pain-icon" aria-hidden="true">🌐</div>
-          <div class="pain-text"><strong>DTAA relief needs per-dividend calculation</strong><span>Each US dividend has different withholding, and the India-US DTAA limits your credit precisely.</span></div>
+          <div class="pain-text"><strong>Foreign tax credits can be confusing</strong><span>See overseas tax and the related credit alongside your dividend information.</span></div>
         </div>
       </div>
     </div>
     <div class="solution-visual">
-      <p style="font-weight:700;margin-bottom:1rem">The 7-step CapTax AI pipeline</p>
-      <div class="mini-pipeline" id="miniPipeline">
-        <!-- populated by JS -->
-        <div class="pipeline-step"><div class="ps-num">1</div><div class="ps-text">generate_datasets.py</div><div class="ps-status">✓ Done</div></div>
-        <div class="pipeline-connector"></div>
-        <div class="pipeline-step"><div class="ps-num">2</div><div class="ps-text">ingest.py</div><div class="ps-status">✓ Done</div></div>
-        <div class="pipeline-connector"></div>
-        <div class="pipeline-step"><div class="ps-num">3</div><div class="ps-text">corporate_actions_adjuster.py</div><div class="ps-status">✓ Done</div></div>
-        <div class="pipeline-connector"></div>
-        <div class="pipeline-step"><div class="ps-num">4</div><div class="ps-text">fifo_matcher.py</div><div class="ps-status">✓ Done</div></div>
-        <div class="pipeline-connector"></div>
-        <div class="pipeline-step"><div class="ps-num">5</div><div class="ps-text">tax_classifier.py</div><div class="ps-status">✓ Done</div></div>
-        <div class="pipeline-connector"></div>
-        <div class="pipeline-step"><div class="ps-num">6</div><div class="ps-text">dtaa_relief.py</div><div class="ps-status">✓ Done</div></div>
-        <div class="pipeline-connector"></div>
-        <div class="pipeline-step"><div class="ps-num">7</div><div class="ps-text">disclosure_generator.py</div><div class="ps-status">✓ Done</div></div>
+      <p style="font-weight:700;margin-bottom:1rem">A clearer view of your investments and taxes</p>
+      <div class="solution-points">
+        <div class="solution-point"><span class="solution-check">✓</span><span>Bring statements from supported brokers into one account.</span></div>
+        <div class="solution-point"><span class="solution-check">✓</span><span>Review gains, dividends, and foreign tax credits by financial year.</span></div>
+        <div class="solution-point"><span class="solution-check">✓</span><span>Download organized summaries to review or share with your tax advisor.</span></div>
       </div>
     </div>
   </div>
@@ -513,20 +499,20 @@
 <section id="how-it-works" aria-labelledby="hiw-title">
   <div style="text-align:center;max-width:60ch;margin:0 auto 0.5rem">
     <p class="section-label">How it works</p>
-    <h2 class="section-title" id="hiw-title">Four steps from raw statements to a disclosure-ready report</h2>
+    <h2 class="section-title" id="hiw-title">From your statements to a clear tax summary</h2>
   </div>
   <div class="steps-grid">
     <div class="step-card reveal">
       <span class="step-number" aria-hidden="true">01</span>
       <div class="step-icon" aria-hidden="true">📂</div>
       <h3 class="step-title">Upload & map statements</h3>
-      <p class="step-desc">Upload statements in CSV, Excel (XLSX/XLS), PDF, TXT, or photos/scans via OCR. The guided wizard auto-detects schemas, validates rows, and normalizes everything into a unified format.</p>
+      <p class="step-desc">Upload CSV, Excel, PDF, text files, or clear photos of your broker statements. Review the information before adding it to your account.</p>
     </div>
     <div class="step-card reveal">
       <span class="step-number" aria-hidden="true">02</span>
       <div class="step-icon" aria-hidden="true">⚙️</div>
-      <h3 class="step-title">7-step pipeline runs</h3>
-      <p class="step-desc">Ingestion → corporate action adjustment → FIFO matching → tax classification → DTAA relief computation → disclosure generation. All automated.</p>
+      <h3 class="step-title">Review your investment gains</h3>
+      <p class="step-desc">See short-term and long-term gains, with stock splits and bonus shares accounted for in the calculations.</p>
     </div>
     <div class="step-card reveal">
       <span class="step-number" aria-hidden="true">03</span>
@@ -548,9 +534,9 @@
   <p class="section-label">Features</p>
   <h2 class="section-title" id="feat-title">Everything your accountant wishes you had</h2>
   <div class="feature-grid">
-    <div class="feature-card reveal"><div class="feature-icon">🏦</div><h3 class="feature-title">Multi-broker consolidation</h3><p class="feature-desc">Unify trades from Indian and US brokers into a single normalised dataset.</p></div>
+    <div class="feature-card reveal"><div class="feature-icon">🏦</div><h3 class="feature-title">Multi-broker portfolio</h3><p class="feature-desc">Bring investments from Indian and international brokers together in one account.</p></div>
     <div class="feature-card reveal"><div class="feature-icon">💱</div><h3 class="feature-title">Multi-currency (USD ↔ INR)</h3><p class="feature-desc">All foreign amounts converted at RBI rates for accurate INR-denominated gains.</p></div>
-    <div class="feature-card reveal"><div class="feature-icon">📐</div><h3 class="feature-title">FIFO capital gains by FY</h3><p class="feature-desc">Strict First-In First-Out matching with corporate action adjustments, per financial year.</p></div>
+    <div class="feature-card reveal"><div class="feature-icon">📐</div><h3 class="feature-title">Capital gains by financial year</h3><p class="feature-desc">Review short-term and long-term gains with adjustments for stock splits and bonus shares.</p></div>
     <div class="feature-card reveal"><div class="feature-icon">⚖️</div><h3 class="feature-title">LTCG / STCG split</h3><p class="feature-desc">Automatic classification with ₹1,25,000 LTCG exemption and correct rate application.</p></div>
     <div class="feature-card reveal"><div class="feature-icon">🌐</div><h3 class="feature-title">DTAA relief per security</h3><p class="feature-desc">Visible breakdown: gross dividend → 25% withholding → DTAA credit → net Indian tax.</p></div>
     <div class="feature-card reveal"><div class="feature-icon">📑</div><h3 class="feature-title">Disclosure report export</h3><p class="feature-desc">Schedule CG, Schedule FSI, and plain-text disclosure summary in one click.</p></div>
@@ -576,7 +562,7 @@
       </thead>
       <tbody>
         <tr>
-          <td>Tax-aware FIFO matching</td>
+          <td>Capital gains from trade history</td>
           <td><span class="partial" aria-label="Partial">Manual effort</span></td>
           <td><span class="cross" aria-label="No">✗</span></td>
           <td class="highlighted"><span class="check" aria-label="Yes">✓</span></td>
@@ -594,7 +580,7 @@
           <td class="highlighted"><span class="check" aria-label="Yes">✓</span></td>
         </tr>
         <tr>
-          <td>Rate-by-date currency handling</td>
+          <td>Currency conversion by transaction date</td>
           <td><span class="partial" aria-label="Partial">Lookup required</span></td>
           <td><span class="partial" aria-label="Partial">Varies</span></td>
           <td class="highlighted"><span class="check" aria-label="Yes">✓</span></td>
@@ -606,7 +592,7 @@
           <td class="highlighted"><span class="check" aria-label="Yes">✓</span></td>
         </tr>
         <tr>
-          <td>One-click 7-step pipeline</td>
+          <td>One-click tax summary preparation</td>
           <td><span class="cross" aria-label="No">✗</span></td>
           <td><span class="cross" aria-label="No">✗</span></td>
           <td class="highlighted"><span class="check" aria-label="Yes">✓</span></td>
@@ -620,7 +606,7 @@
 <section aria-labelledby="preview-title">
   <p class="section-label">Live preview</p>
   <h2 class="section-title" id="preview-title">See what your dashboard looks like</h2>
-  <p class="section-sub">The numbers below are sample data — clearly labelled. Your real data comes only after you log in and run the pipeline.</p>
+  <p class="section-sub">The numbers below are sample data — clearly labelled. Your real data appears as soon as you sign in and import your statements.</p>
   <div class="preview-wrapper">
     <span class="sample-badge">Sample data</span>
     <div class="fy-tabs" role="tablist" aria-label="Financial year">
@@ -687,10 +673,10 @@
   <p class="section-label">Security & privacy</p>
   <h2 class="section-title" id="sec-title">What we actually do to protect your data</h2>
   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:1rem;margin-top:2rem">
-    <div class="feature-card reveal"><div class="feature-icon">🍪</div><h3 class="feature-title">httpOnly session cookies</h3><p class="feature-desc">Sessions are stored as signed, httpOnly, SameSite=lax cookies — not accessible to JavaScript, protecting against XSS.</p></div>
-    <div class="feature-card reveal"><div class="feature-icon">🔐</div><h3 class="feature-title">Hashed credentials</h3><p class="feature-desc">Passwords are stored only as bcrypt salted hashes. Plaintext never appears anywhere in the codebase or logs.</p></div>
-    <div class="feature-card reveal"><div class="feature-icon">🛡️</div><h3 class="feature-title">Rate-limited login</h3><p class="feature-desc">5 failed attempts trigger a 60-second lockout. Generic error messages give no hint about which field was wrong.</p></div>
-    <div class="feature-card reveal"><div class="feature-icon">🖥️</div><h3 class="feature-title">Local processing</h3><p class="feature-desc">All pipeline steps run locally on your machine. Your trade data does not leave your server.</p></div>
+    <div class="feature-card reveal"><div class="feature-icon">🍪</div><h3 class="feature-title">Private sign-in</h3><p class="feature-desc">Your saved portfolio and tax information is available after you sign in to your account.</p></div>
+    <div class="feature-card reveal"><div class="feature-icon">🔐</div><h3 class="feature-title">Private account access</h3><p class="feature-desc">Sign in to view your saved statements, portfolio, and tax summaries.</p></div>
+    <div class="feature-card reveal"><div class="feature-icon">🛡️</div><h3 class="feature-title">Account protection</h3><p class="feature-desc">Your account is protected with secure sign-in and safeguards against repeated failed attempts.</p></div>
+    <div class="feature-card reveal"><div class="feature-icon">🖥️</div><h3 class="feature-title">Your private workspace</h3><p class="feature-desc">Your uploaded statements, holdings, and tax summaries are saved to your account.</p></div>
   </div>
 </section>
 
@@ -705,35 +691,35 @@
           What brokers and file formats does CapTax AI support?
           <svg class="faq-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
         </button>
-        <div class="faq-a" role="region"><div class="faq-a-inner">CapTax AI includes built-in recognition for Zerodha, Groww, ICICI Direct and Interactive Brokers, and supports user uploads in CSV, Excel (.xlsx and legacy .xls), PDF, plain text, and mobile photos/scans via OCR. An interactive column mapper lets you reconcile statements from any other broker.</div></div>
+        <div class="faq-a" role="region"><div class="faq-a-inner">CapTax AI supports Zerodha, Groww, ICICI Direct, and Interactive Brokers, along with CSV, Excel (.xlsx and legacy .xls), PDF, text files, and clear photos of statements. A guided review helps you match information from other brokers.</div></div>
       </div>
       <div class="faq-item">
         <button class="faq-q" aria-expanded="false">
           Does it file my ITR for me?
           <svg class="faq-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
         </button>
-        <div class="faq-a" role="region"><div class="faq-a-inner">No. CapTax AI is an academic prototype that computes and presents the Schedule CG, Schedule FSI and disclosure report. You must manually carry these numbers into your ITR form or provide them to your CA. It is not a substitute for filed ITR schedules.</div></div>
+        <div class="faq-a" role="region"><div class="faq-a-inner">No. CapTax AI computes and organizes your Schedule CG, Schedule FSI, and disclosure summary. You can carry these numbers into your ITR form or share them with your CA. Always verify figures with a qualified tax advisor before filing.</div></div>
       </div>
       <div class="faq-item">
         <button class="faq-q" aria-expanded="false">
-          How does FIFO matching work?
+          How are gains calculated when I sell shares?
           <svg class="faq-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
         </button>
-        <div class="faq-a" role="region"><div class="faq-a-inner">When you sell shares, the pipeline matches them against your oldest buy lots first (FIFO). Corporate actions like stock splits and bonuses are adjusted in the adjusted_trades.csv step before matching, so the cost basis reflects the real economic position.</div></div>
+        <div class="faq-a" role="region"><div class="faq-a-inner">The calculation uses your purchase and sale history, including the dates and prices of your investments. Stock splits and bonus shares are also taken into account. You can review the resulting figures in your tax summary.</div></div>
       </div>
       <div class="faq-item">
         <button class="faq-q" aria-expanded="false">
           What is the DTAA rate used?
           <svg class="faq-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
         </button>
-        <div class="faq-a" role="region"><div class="faq-a-inner">The pipeline uses the India–USA DTAA treaty rate of 25% withholding on dividends. The DTAA relief equals the foreign tax withheld (capped at the Indian tax liability), resulting in a net Indian tax of approximately 5% of gross for a 30% Indian rate.</div></div>
+        <div class="faq-a" role="region"><div class="faq-a-inner">CapTax AI uses the India–USA DTAA treaty rate of 25% withholding on dividends. The DTAA relief equals the foreign tax withheld (capped at the Indian tax liability), resulting in a net Indian tax of approximately 5% of gross for a 30% Indian rate.</div></div>
       </div>
       <div class="faq-item">
         <button class="faq-q" aria-expanded="false">
-          Is my trade data sent to any server?
+          How is my data stored?
           <svg class="faq-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
         </button>
-        <div class="faq-a" role="region"><div class="faq-a-inner">All pipeline steps run on your own machine at http://localhost:8001. No trade data is transmitted to external servers. The 3D coin hero on this page loads Three.js from unpkg.com CDN, which is the only external network request.</div></div>
+        <div class="faq-a" role="region"><div class="faq-a-inner">Your uploaded statements, portfolio holdings, and tax summaries are stored securely in your private account workspace. You can export or delete your saved data at any time from Settings.</div></div>
       </div>
     </div>
   </div>
@@ -742,8 +728,8 @@
 <!-- ── CTA BAND ── -->
 <div class="cta-band">
   <h2>Ready to untangle your taxes?</h2>
-  <p>Log in, run the 7-step pipeline, and get your Schedule CG and FSI in minutes.</p>
-  <a href="/login" class="btn-primary btn-lg">Get started free</a>
+  <p>Create an account, import your broker statements, and get your Schedule CG and FSI in minutes.</p>
+  <a href="/login?mode=signup" class="btn-primary btn-lg">Get started free</a>
 </div>
 
 <!-- ── FOOTER ── -->
@@ -756,11 +742,11 @@
     <a href="#features">Features</a>
     <a href="#how-it-works">How it works</a>
     <a href="#faq">FAQ</a>
-    <a href="/login">Log in</a>
+    <a href="/login">Sign in</a>
     <a href="/app">Dashboard</a>
   </div>
   <p class="footer-disclaimer">
-    Academic prototype — not a substitute for filed ITR schedules. Team 15.<br>
+    CapTax AI — Portfolio &amp; Capital Gains Tax Companion.<br>
     All calculations are for informational purposes only. Verify with a qualified tax advisor before filing.
   </p>
 </footer>
